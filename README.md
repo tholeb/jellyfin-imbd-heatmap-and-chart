@@ -36,6 +36,12 @@ To install and receive automatic updates directly inside Jellyfin:
 dotnet build
 ```
 
+The client-side logic has unit tests, which only need [Node.js](https://nodejs.org) 20 or later:
+
+```bash
+node --test tests/*.test.js
+```
+
 ## 💡 Inspiration & Thanks
 
 - [Damocles-fr/jellyfin-imdb-episodes-heatmap-ratings-grid](https://github.com/Damocles-fr/jellyfin-imdb-episodes-heatmap-ratings-grid)
