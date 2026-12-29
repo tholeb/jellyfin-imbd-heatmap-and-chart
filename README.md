@@ -19,6 +19,8 @@ The plugin is available in english and french. [Feel free to propose a PR for yo
 
 ## 📦 Installation & Plugin Updates
 
+Requires Jellyfin 10.11 or later.
+
 To install and receive automatic updates directly inside Jellyfin:
 
 1. Open **Jellyfin Dashboard** → **Plugins** → **Repositories**.

@@ -2,5 +2,12 @@
     "$schema": "https://docs.renovatebot.com/renovate-schema.json",
     "extends": [
         "github>jellyfin/.github//renovate-presets/default"
+    ],
+    "packageRules": [
+        {
+            "description": "These versions set the oldest Jellyfin server the plugin can load on",
+            "matchPackageNames": ["Jellyfin.Controller", "Jellyfin.Model"],
+            "enabled": false
+        }
     ]
 }
