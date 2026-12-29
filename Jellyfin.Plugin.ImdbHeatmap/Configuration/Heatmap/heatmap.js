@@ -1,21 +1,11 @@
+// Season / episode rating grid.
 window.ImdbHeatmapApp = window.ImdbHeatmapApp || {};
 
 (function (app) {
     'use strict';
 
-    function createCornerIcon(html) {
-        return html`
-            <svg class="jf-ieg-corner-icon" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="color:inherit">
-                <path d="M2.5 4.5H11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-                <path d="M8.5 2L11 4.5 8.5 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M13.5 11.5H5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-                <path d="M7.5 9L5 11.5 7.5 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-        `;
-    }
-
     const RATING_COLORS = [
-        { min: 9.5, h: 210, s: 90, l: 52 },
+        { min: 9.5, h: 210, s: 90, l: 52, glow: true },
         { min: 9.0, h: 145, s: 72, l: 24 },
         { min: 8.0, h: 122, s: 58, l: 44 },
         { min: 7.0, h: 48, s: 90, l: 53 },
@@ -24,216 +14,179 @@ window.ImdbHeatmapApp = window.ImdbHeatmapApp || {};
         { min: 0, h: 275, s: 55, l: 43 }
     ];
 
-    function applyRatingStyleProperties(r) {
-        const v = app.toRating(r);
-        if (v == null) return {};
-        const { h, s, l } = RATING_COLORS.find(c => v >= c.min);
-        const borderL = Math.min(l + 18, 85);
-        let glow = 'inset 0 1px 0 rgba(255,255,255,.06)';
-        if (v >= 9.5) glow = '0 0 6px hsla(' + h + ',' + s + '%,' + (l + 10) + '%,.30),0 0 12px hsla(' + h + ',' + s + '%,' + (l + 10) + '%,.12),inset 0 1px 0 rgba(255,255,255,.10)';
-
+    /** CSS custom properties colouring a cell (see .jf-ieg-rating). */
+    function ratingStyle(rating) {
+        const { h, s, l, glow } = RATING_COLORS.find(c => rating >= c.min);
+        const halo = alpha => `hsla(${h},${s}%,${l + 10}%,${alpha})`;
         return {
-            '--rhue': h.toString(),
+            '--rhue': String(h),
             '--rs': s + '%',
             '--rl': l + '%',
             '--ra': '0.92',
-            '--rb': borderL + '%',
+            '--rb': Math.min(l + 18, 85) + '%',
             '--rg': glow
+                ? `0 0 6px ${halo('.30')},0 0 12px ${halo('.12')},inset 0 1px 0 rgba(255,255,255,.10)`
+                : 'inset 0 1px 0 rgba(255,255,255,.06)'
         };
     }
 
-    const average = eps => {
-        const rated = eps.map(e => app.toRating(e && e.rating)).filter(r => r != null);
-        return rated.length ? rated.reduce((a, b) => a + b, 0) / rated.length : null;
-    };
+    function averageRating(episodes) {
+        const ratings = episodes.map(e => e.rating).filter(r => r != null);
+        return ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : null;
+    }
 
-    async function initHeatmapComponent() {
-        const preact = await app.loadPreact();
-        const { html, useState, useRef } = preact;
+    function episodeNumbers(seasons) {
+        const numbers = new Set();
+        seasons.forEach(s => s.episodes.forEach(e => numbers.add(e.ep)));
+        return [...numbers].sort((a, b) => a - b);
+    }
 
-        function HeatmapGrid({ seasons, imdbId, sid, seriesName }) {
-            const [inverted, setInverted] = useState(app.getInv());
+    app.createHeatmapGrid = function ({ html, useState, useRef }) {
+        const cornerIcon = () => html`
+            <svg class="jf-ieg-corner-icon" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="color:inherit">
+                <path d="M2.5 4.5H11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                <path d="M8.5 2L11 4.5 8.5 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M13.5 11.5H5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                <path d="M7.5 9L5 11.5 7.5 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        `;
+
+        return function HeatmapGrid({ seasons, imdbId, serverId, seriesName }) {
+            const [inverted, setInverted] = useState(app.getInverted);
             const gridRef = useRef(null);
+            const { i18n } = app;
 
-            const toggleInvert = (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                const next = !inverted;
-                setInverted(next);
-                app.setInv(next);
+            const toggleInverted = () => {
+                setInverted(!inverted);
+                app.setInverted(!inverted);
             };
 
+            // The highlight is toggled directly on the DOM: re-rendering every cell on hover would be too slow
             const clearAxisHighlight = () => {
-                if (!gridRef.current) return;
-                const matches = gridRef.current.querySelectorAll('.jf-ieg-axis-match');
-                matches.forEach(el => el.classList.remove('jf-ieg-axis-match'));
+                gridRef.current.querySelectorAll('.jf-ieg-axis-match').forEach(el => el.classList.remove('jf-ieg-axis-match'));
             };
 
-            const setAxisHighlight = (snum, epnum) => {
+            const highlightAxis = (seasonNum, ep) => {
                 clearAxisHighlight();
-                if (!gridRef.current) return;
-                if (snum != null) {
-                    const x = gridRef.current.querySelector('[data-jf-axis-season="' + snum + '"]');
-                    if (x) x.classList.add('jf-ieg-axis-match');
-                }
-                if (epnum != null) {
-                    const x = gridRef.current.querySelector('[data-jf-axis-episode="' + epnum + '"]');
-                    if (x) x.classList.add('jf-ieg-axis-match');
-                }
+                gridRef.current
+                    .querySelectorAll(`[data-jf-axis-season="${seasonNum}"], [data-jf-axis-episode="${ep}"]`)
+                    .forEach(el => el.classList.add('jf-ieg-axis-match'));
             };
 
-            const allEpNums = [...new Set(seasons.flatMap(s => s.episodes.map(e => e.ep)).filter(n => Number.isFinite(n) && n > 0))].sort((a, b) => a - b);
-            const gridStyle = {
-                gridTemplateColumns: inverted ? 'var(--c1) repeat(' + (allEpNums.length + 1) + ', var(--c1))' : 'var(--c2) repeat(' + seasons.length + ', var(--c1))'
-            };
+            /** Links to the item in Jellyfin when it is in the library, or to IMDb otherwise. */
+            const linkProps = (jfId, imdbUrl) => jfId && serverId
+                ? { href: app.detailsUrl(jfId, serverId), 'data-jf-internal-id': jfId }
+                : { href: imdbUrl, target: '_blank', rel: 'noopener noreferrer' };
 
-            const renderSeasonHead = (s, isStickyLeft = false) => {
-                const isJf = s.seasonJfId && sid;
-                const href = isJf ? app.detailsUrl(s.seasonJfId, sid) : ('https://www.imdb.com/title/' + encodeURIComponent(imdbId) + '/episodes/?season=' + s.num);
-                const titleText = (seriesName || app.i18n.Title) + ' - ' + (app.i18n.Season || 'Season') + ' ' + String(s.num).padStart(2, '0');
-                const className = 'jf-ieg-cell jf-ieg-season emby-button button-link' + (isStickyLeft ? ' jf-ieg-sticky-left' : '');
+            const imdbSeasonUrl = seasonNum => app.imdbTitleUrl(imdbId) + 'episodes/?season=' + seasonNum;
+
+            // Headers sit in the sticky left column when they label rows, or in the top row otherwise
+            const stickyClass = isRowHead => isRowHead ? ' jf-ieg-sticky-left' : '';
+            const episodeHeadClass = isRowHead => 'jf-ieg-cell jf-ieg-episode' + (isRowHead ? '' : ' jf-ieg-episode-compact') + stickyClass(isRowHead);
+
+            const renderSeasonHead = (season, isRowHead) => html`
+                <a className=${'jf-ieg-cell jf-ieg-season emby-button button-link' + stickyClass(isRowHead)}
+                   title=${`${seriesName || i18n.Title} - ${i18n.Season} ${String(season.num).padStart(2, '0')}`}
+                   data-jf-axis-season=${String(season.num)}
+                   ...${linkProps(season.seasonJfId, imdbSeasonUrl(season.num))}>
+                    ${i18n.SeasonShort + season.num}
+                </a>
+            `;
+
+            const renderEpisodeHead = (ep, isRowHead) => html`
+                <div className=${episodeHeadClass(isRowHead)} data-jf-axis-episode=${String(ep)}>
+                    ${i18n.EpisodeShort + ep}
+                </div>
+            `;
+
+            const renderAverageHead = isRowHead => html`
+                <div className=${episodeHeadClass(isRowHead) + ' jf-ieg-avg-head'}>${i18n.Average}</div>
+            `;
+
+            const renderCell = (season, ep) => {
+                const episode = season.episodes.find(e => e.ep === ep);
+                if (!episode) return html`<div className="jf-ieg-cell jf-ieg-ghost" aria-hidden="true"></div>`;
+
+                const isRated = episode.rating != null;
+                const showPopover = (e, pinned) => app.showPopover(
+                    app.episodeDetails(episode, season.num),
+                    { x: e.clientX, y: e.clientY, serverId, pinned }
+                );
 
                 return html`
-                    <a className=${className}
-                       href=${href}
-                       title=${titleText}
-                       data-jf-axis-season=${String(s.num)}
-                       data-jf-internal-id=${isJf ? s.seasonJfId : null}
-                       target=${isJf ? null : '_blank'}
-                       rel=${isJf ? null : 'noopener noreferrer'}>
-                        ${(app.i18n.SeasonShort || 'S') + s.num}
-                    </a>
-                `;
-            };
-
-            const renderEpHead = (n, sticky = false, compact = false) => {
-                const className = 'jf-ieg-cell jf-ieg-episode' + (compact ? ' jf-ieg-episode-compact' : '') + (sticky ? ' jf-ieg-sticky-left' : '');
-                return html`
-                    <div className=${className} data-jf-axis-episode=${String(n)}>
-                        ${(app.i18n.EpisodeShort || 'E') + n}
-                    </div>
-                `;
-            };
-
-            const renderCell = (ep, snum) => {
-                if (!ep || ep.exists !== true) {
-                    return html`<div className="jf-ieg-cell jf-ieg-ghost" aria-hidden="true"></div>`;
-                }
-
-                const rVal = app.toRating(ep.rating);
-                const isJf = ep.jfId && sid;
-                const href = isJf ? app.detailsUrl(ep.jfId, sid) : (ep.imdbEpId ? ('https://www.imdb.com/title/' + encodeURIComponent(ep.imdbEpId) + '/') : ('https://www.imdb.com/title/' + encodeURIComponent(imdbId) + '/episodes/?season=' + snum));
-
-                const epDataObj = { jfId: ep.jfId, imdbEpId: ep.imdbEpId, name: ep.name, seasonNum: snum, epNum: ep.ep, rating: ep.rating, airDate: ep.airDate };
-
-                const handleMouseEnter = (e) => {
-                    if (app.isPopoverPinned()) return;
-                    app.showEpisodePopover(epDataObj, e.clientX, e.clientY, sid, false, false);
-                };
-
-                const handleMouseLeave = () => {
-                    if (!app.isPopoverPinned() && !app.isMouseOverPopover()) {
-                        app.scheduleHideTooltip(300);
-                    }
-                    clearAxisHighlight();
-                };
-
-                const handleClick = (e) => {
-                    if (window.innerWidth <= 600 || !epDataObj.jfId) {
-                        app.showEpisodePopover(epDataObj, e.clientX, e.clientY, sid, true, false);
-                    } else {
-                        app.hideTooltip(true);
-                    }
-                };
-
-                if (rVal == null) {
-                    return html`
-                        <a className="jf-ieg-cell jf-ieg-empty emby-button button-link"
-                           href=${href}
-                           data-jf-internal-id=${isJf ? ep.jfId : null}
-                           target=${isJf ? null : '_blank'}
-                           rel=${isJf ? null : 'noopener noreferrer'}
-                           onMouseEnter=${handleMouseEnter}
-                           onMouseLeave=${handleMouseLeave}
-                           onFocus=${() => setAxisHighlight(snum, ep.ep)}
-                           onBlur=${clearAxisHighlight}
-                           onClick=${handleClick}>
-                            -
-                        </a>
-                    `;
-                }
-
-                const styleObj = applyRatingStyleProperties(ep.rating);
-
-                return html`
-                    <a className="jf-ieg-cell jf-ieg-rating emby-button button-link"
-                       style=${styleObj}
-                       href=${href}
-                       data-jf-internal-id=${isJf ? ep.jfId : null}
-                       target=${isJf ? null : '_blank'}
-                       rel=${isJf ? null : 'noopener noreferrer'}
-                       onMouseEnter=${(e) => { setAxisHighlight(snum, ep.ep); handleMouseEnter(e); }}
-                       onMouseLeave=${handleMouseLeave}
-                       onFocus=${() => setAxisHighlight(snum, ep.ep)}
+                    <a className=${'jf-ieg-cell emby-button button-link ' + (isRated ? 'jf-ieg-rating' : 'jf-ieg-empty')}
+                       style=${isRated ? ratingStyle(episode.rating) : null}
+                       ...${linkProps(episode.jfId, episode.imdbEpId ? app.imdbTitleUrl(episode.imdbEpId) : imdbSeasonUrl(season.num))}
+                       onMouseEnter=${e => {
+                           if (isRated) highlightAxis(season.num, ep);
+                           showPopover(e, false);
+                       }}
+                       onMouseLeave=${() => {
+                           app.scheduleHidePopover(300);
+                           clearAxisHighlight();
+                       }}
+                       onFocus=${() => highlightAxis(season.num, ep)}
                        onBlur=${clearAxisHighlight}
-                       onClick=${handleClick}>
-                        ${Number(ep.rating).toFixed(1)}
+                       onClick=${e => {
+                           if (app.isMobile() || !episode.jfId) showPopover(e, true);
+                           else app.hidePopover();
+                       }}>
+                        ${isRated ? episode.rating.toFixed(1) : '-'}
                     </a>
                 `;
             };
 
-            const renderAvgHead = (sticky = false, compact = false) => {
-                const className = 'jf-ieg-cell jf-ieg-episode jf-ieg-avg-head' + (compact ? ' jf-ieg-episode-compact' : '') + (sticky ? ' jf-ieg-sticky-left' : '');
-                return html`<div className=${className}>${app.i18n.Average || 'Avg'}</div>`;
-            };
-
-            const renderAvgCell = s => {
-                const avg = average(s.episodes);
-                if (avg == null) {
-                    return html`<div className="jf-ieg-cell jf-ieg-empty jf-ieg-avg">-</div>`;
-                }
+            const renderAverageCell = season => {
+                const average = averageRating(season.episodes);
+                if (average == null) return html`<div className="jf-ieg-cell jf-ieg-empty jf-ieg-avg">-</div>`;
                 return html`
                     <div className="jf-ieg-cell jf-ieg-rating jf-ieg-avg"
-                         style=${applyRatingStyleProperties(avg)}
-                         title=${(app.i18n.Season || 'Season') + ' ' + s.num + ' - ' + (app.i18n.Average || 'Avg') + ': ' + avg.toFixed(2)}>
-                        ${avg.toFixed(1)}
+                         style=${ratingStyle(average)}
+                         title=${`${i18n.Season} ${season.num} - ${i18n.Average}: ${average.toFixed(2)}`}>
+                        ${average.toFixed(1)}
                     </div>
                 `;
             };
+
+            const episodes = episodeNumbers(seasons);
+
+            const renderSeasonsAsColumns = () => html`
+                ${seasons.map(s => renderSeasonHead(s, false))}
+                ${episodes.map(ep => html`
+                    ${renderEpisodeHead(ep, true)}
+                    ${seasons.map(s => renderCell(s, ep))}
+                `)}
+                ${renderAverageHead(true)}
+                ${seasons.map(renderAverageCell)}
+            `;
+
+            const renderSeasonsAsRows = () => html`
+                ${episodes.map(ep => renderEpisodeHead(ep, false))}
+                ${renderAverageHead(false)}
+                ${seasons.map(s => html`
+                    ${renderSeasonHead(s, true)}
+                    ${episodes.map(ep => renderCell(s, ep))}
+                    ${renderAverageCell(s)}
+                `)}
+            `;
+
+            const gridTemplateColumns = inverted
+                ? `var(--c1) repeat(${episodes.length + 1}, var(--c1))`
+                : `var(--c2) repeat(${seasons.length}, var(--c1))`;
 
             return html`
                 <div className="jf-ieg-scroll">
-                    <div ref=${gridRef} className="jf-ieg-grid" style=${gridStyle}>
+                    <div ref=${gridRef} className="jf-ieg-grid" style=${{ gridTemplateColumns }}>
                         <button type="button"
-                                className=${"jf-ieg-cell jf-ieg-corner jf-ieg-corner-btn " + (inverted ? 'jf-ieg-corner-compact' : 'jf-ieg-corner-wide')}
-                                aria-label=${app.i18n.InvertAxes}
-                                onClick=${toggleInvert}>
-                            ${createCornerIcon(html)}
+                                className=${'jf-ieg-cell jf-ieg-corner jf-ieg-corner-btn ' + (inverted ? 'jf-ieg-corner-compact' : 'jf-ieg-corner-wide')}
+                                aria-label=${i18n.InvertAxes}
+                                onClick=${toggleInverted}>
+                            ${cornerIcon()}
                         </button>
-                        ${!inverted ? html`
-                            ${seasons.map(s => renderSeasonHead(s))}
-                            ${allEpNums.map(n => html`
-                                ${renderEpHead(n, true, false)}
-                                ${seasons.map(s => renderCell(s.episodes.find(e => e.ep === n), s.num))}
-                            `)}
-                            ${renderAvgHead(true, false)}
-                            ${seasons.map(s => renderAvgCell(s))}
-                        ` : html`
-                            ${allEpNums.map(n => renderEpHead(n, false, true))}
-                            ${renderAvgHead(false, true)}
-                            ${seasons.map(s => html`
-                                ${renderSeasonHead(s, true)}
-                                ${allEpNums.map(n => renderCell(s.episodes.find(e => e.ep === n), s.num))}
-                                ${renderAvgCell(s)}
-                            `)}
-                        `}
+                        ${inverted ? renderSeasonsAsRows() : renderSeasonsAsColumns()}
                     </div>
                 </div>
             `;
-        }
-
-        app.HeatmapGrid = HeatmapGrid;
-    }
-
-    initHeatmapComponent();
+        };
+    };
 })(window.ImdbHeatmapApp);
