@@ -26,7 +26,7 @@ public class ServerEntryPoint : IHostedService
     public Task StartAsync(CancellationToken cancellationToken)
     {
         _logger.LogInformation("[IMDb Heatmap] Server startup completed. Registering with JavaScript Injector...");
-        JsInjectorIntegration.TryRegister(_logger);
+        JsInjectorIntegration.Register(_logger);
         return Task.CompletedTask;
     }
 

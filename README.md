@@ -19,6 +19,8 @@ The plugin is available in english and french. [Feel free to propose a PR for yo
 
 ## 📦 Installation & Plugin Updates
 
+Requires Jellyfin 10.11 or later.
+
 To install and receive automatic updates directly inside Jellyfin:
 
 1. Open **Jellyfin Dashboard** → **Plugins** → **Repositories**.
@@ -34,6 +36,12 @@ To install and receive automatic updates directly inside Jellyfin:
 
 ```bash
 dotnet build
+```
+
+The client-side logic has unit tests, which only need [Node.js](https://nodejs.org) 20 or later:
+
+```bash
+node --test tests/*.test.js
 ```
 
 ## 💡 Inspiration & Thanks

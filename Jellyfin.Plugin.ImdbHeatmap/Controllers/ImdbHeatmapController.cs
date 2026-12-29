@@ -1,7 +1,7 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Net.Mime;
-using System.Reflection;
 using Jellyfin.Plugin.ImdbHeatmap.Configuration;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,45 +13,37 @@ namespace Jellyfin.Plugin.ImdbHeatmap.Controllers;
 /// </summary>
 [ApiController]
 [Route("ImdbHeatmap")]
+[AllowAnonymous]
 public class ImdbHeatmapController : ControllerBase
 {
+    private const string AutoLanguage = "auto";
+    private const string DefaultLanguage = "en";
+
+    // Order matters: core.js defines what the other scripts build upon, and app.js starts everything.
+    private static readonly string[] _scripts =
+    [
+        "Configuration.Common.core.js",
+        "Configuration.Common.data.js",
+        "Configuration.Common.popover.js",
+        "Configuration.Heatmap.heatmap.js",
+        "Configuration.Chart.chart.js",
+        "Configuration.Common.app.js"
+    ];
+
+    private static readonly string[] _stylesheets =
+    [
+        "Configuration.Common.common.css",
+        "Configuration.Heatmap.heatmap.css",
+        "Configuration.Chart.chart.css"
+    ];
+
     /// <summary>
     /// Serves the client-side JavaScript for embedding IMDb Heatmap &amp; Chart into Jellyfin Web.
     /// </summary>
     /// <returns>JavaScript file content.</returns>
     [HttpGet("script.js")]
     [Produces("application/javascript")]
-    [AllowAnonymous]
-    public ActionResult GetClientScript()
-    {
-        var assembly = Assembly.GetExecutingAssembly();
-        var scriptNames = new[]
-        {
-            "Jellyfin.Plugin.ImdbHeatmap.Configuration.Common.common.js",
-            "Jellyfin.Plugin.ImdbHeatmap.Configuration.Heatmap.heatmap.js",
-            "Jellyfin.Plugin.ImdbHeatmap.Configuration.Chart.chart.js"
-        };
-
-        var builder = new System.Text.StringBuilder();
-        foreach (var resourceName in scriptNames)
-        {
-            using var stream = assembly.GetManifestResourceStream(resourceName);
-            if (stream != null)
-            {
-                using var reader = new StreamReader(stream);
-                builder.AppendLine(reader.ReadToEnd());
-                builder.AppendLine(";");
-            }
-        }
-
-        var jsContent = builder.ToString();
-        if (string.IsNullOrWhiteSpace(jsContent))
-        {
-            return NotFound("Client script resources not found.");
-        }
-
-        return Content(jsContent, "application/javascript");
-    }
+    public ActionResult GetClientScript() => Content(ReadResources(_scripts), "application/javascript");
 
     /// <summary>
     /// Serves the stylesheet for IMDb Heatmap &amp; Chart.
@@ -59,36 +51,7 @@ public class ImdbHeatmapController : ControllerBase
     /// <returns>CSS stylesheet file content.</returns>
     [HttpGet("style.css")]
     [Produces("text/css")]
-    [AllowAnonymous]
-    public ActionResult GetStylesheet()
-    {
-        var assembly = Assembly.GetExecutingAssembly();
-        var styleNames = new[]
-        {
-            "Jellyfin.Plugin.ImdbHeatmap.Configuration.Common.common.css",
-            "Jellyfin.Plugin.ImdbHeatmap.Configuration.Heatmap.heatmap.css",
-            "Jellyfin.Plugin.ImdbHeatmap.Configuration.Chart.chart.css"
-        };
-
-        var builder = new System.Text.StringBuilder();
-        foreach (var resourceName in styleNames)
-        {
-            using var stream = assembly.GetManifestResourceStream(resourceName);
-            if (stream != null)
-            {
-                using var reader = new StreamReader(stream);
-                builder.AppendLine(reader.ReadToEnd());
-            }
-        }
-
-        var cssContent = builder.ToString();
-        if (string.IsNullOrWhiteSpace(cssContent))
-        {
-            return NotFound("Stylesheet resources not found.");
-        }
-
-        return Content(cssContent, "text/css");
-    }
+    public ActionResult GetStylesheet() => Content(ReadResources(_stylesheets), "text/css");
 
     /// <summary>
     /// Gets current plugin configuration.
@@ -96,56 +59,48 @@ public class ImdbHeatmapController : ControllerBase
     /// <returns>The plugin configuration instance.</returns>
     [HttpGet("Config")]
     [Produces(MediaTypeNames.Application.Json)]
-    [AllowAnonymous]
-    public ActionResult<PluginConfiguration> GetConfig()
-    {
-        var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
-        return Ok(config);
-    }
+    public ActionResult<PluginConfiguration> GetConfig() => Ok(GetConfiguration());
 
     /// <summary>
-    /// Gets translations dictionary for requested language code (e.g., 'en', 'fr').
+    /// Gets translations dictionary for requested language code (e.g., 'en', 'fr-CA').
     /// </summary>
-    /// <param name="lang">Optional requested language code.</param>
-    /// <returns>JSON object with localization key-values.</returns>
+    /// <param name="lang">Optional requested language code. Defaults to the configured language.</param>
+    /// <returns>JSON object with localization key-values, in English when the language is not supported.</returns>
     [HttpGet("Translations")]
     [Produces(MediaTypeNames.Application.Json)]
-    [AllowAnonymous]
     public ActionResult GetTranslations([FromQuery] string? lang)
     {
-        var configLang = Plugin.Instance?.Configuration?.Language ?? "auto";
-        var requestedLang = (string.IsNullOrWhiteSpace(lang) || lang.Equals("auto", StringComparison.OrdinalIgnoreCase))
-            ? configLang
+        var language = string.IsNullOrWhiteSpace(lang) || lang.Equals(AutoLanguage, StringComparison.OrdinalIgnoreCase)
+            ? GetConfiguration().Language
             : lang;
 
-        requestedLang = requestedLang.ToLowerInvariant();
-        if (requestedLang.StartsWith("fr", StringComparison.OrdinalIgnoreCase))
-        {
-            requestedLang = "fr";
-        }
-        else
-        {
-            requestedLang = "en";
-        }
+        return Content(
+            TryReadResource(LocalizationResource(language)) ?? ReadResource(LocalizationResource(DefaultLanguage)),
+            MediaTypeNames.Application.Json);
+    }
 
-        var assembly = Assembly.GetExecutingAssembly();
-        var resourceName = $"Jellyfin.Plugin.ImdbHeatmap.Localization.{requestedLang}.json";
+    private static PluginConfiguration GetConfiguration() => Plugin.Instance?.Configuration ?? new PluginConfiguration();
 
-        using var stream = assembly.GetManifestResourceStream(resourceName);
-        if (stream == null)
+    /// <summary>
+    /// Gets the translations file for a language code, ignoring its region: 'fr-CA' uses 'fr'.
+    /// </summary>
+    private static string LocalizationResource(string languageCode) =>
+        $"Localization.{languageCode.Split('-', '_')[0].ToLowerInvariant()}.json";
+
+    private static string ReadResources(string[] names) => string.Join('\n', names.Select(ReadResource));
+
+    private static string ReadResource(string name) =>
+        TryReadResource(name) ?? throw new FileNotFoundException("Embedded resource not found.", name);
+
+    private static string? TryReadResource(string name)
+    {
+        using var stream = typeof(Plugin).Assembly.GetManifestResourceStream($"{typeof(Plugin).Namespace}.{name}");
+        if (stream is null)
         {
-            resourceName = "Jellyfin.Plugin.ImdbHeatmap.Localization.en.json";
-            using var fallbackStream = assembly.GetManifestResourceStream(resourceName);
-            if (fallbackStream == null)
-            {
-                return NotFound("Localization file not found.");
-            }
-
-            using var fallbackReader = new StreamReader(fallbackStream);
-            return Content(fallbackReader.ReadToEnd(), MediaTypeNames.Application.Json);
+            return null;
         }
 
         using var reader = new StreamReader(stream);
-        return Content(reader.ReadToEnd(), MediaTypeNames.Application.Json);
+        return reader.ReadToEnd();
     }
 }

@@ -21,7 +21,7 @@
       "args": [
         "publish",
         "--configuration=Debug",
-        "${workspaceFolder}/${config:pluginName}.sln",
+        "${workspaceFolder}/${config:pluginName}.slnx",
         "/property:GenerateFullPaths=true",
         "/consoleloggerparameters:NoSummary"
       ],

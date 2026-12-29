@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.Loader;
@@ -9,143 +8,117 @@ using Newtonsoft.Json.Linq;
 namespace Jellyfin.Plugin.ImdbHeatmap.Services;
 
 /// <summary>
-/// Integration service with n00bcodr's Jellyfin.Plugin.JavaScriptInjector.
-/// Dynamically registers client script and stylesheet loader into JavaScript Injector plugin.
+/// Integration with n00bcodr's Jellyfin.Plugin.JavaScriptInjector, which adds our loader script to Jellyfin Web.
+/// The plugin is optional and has no public package, so it is only reached through reflection.
 /// </summary>
-public static class JsInjectorIntegration
+internal static class JsInjectorIntegration
 {
     private const string ScriptId = "3f8a9e7d-1c2b-4a5f-8e9d-0c1b2a3f4e5d-imdb-heatmap";
-    private const string JavaScriptInjectorAssemblyName = "Jellyfin.Plugin.JavaScriptInjector";
-    private const string JavaScriptInjectorInterfaceTypeName = "Jellyfin.Plugin.JavaScriptInjector.PluginInterface";
 
     /// <summary>
-    /// Alias method to attempt registration with JavaScript Injector.
+    /// Loads the client script, which takes care of its own stylesheet.
     /// </summary>
-    /// <param name="logger">Optional logger instance.</param>
-    public static void RegisterScript(ILogger? logger = null)
-    {
-        TryRegister(logger);
-    }
+    private const string LoaderScript = """
+        (() => {
+            'use strict';
+
+            if (document.getElementById('jf-imdb-heatmap-js')
+                || document.querySelector('script[data-plugin="ImdbHeatmap"]')) {
+                return;
+            }
+
+            const script = document.createElement('script');
+            script.async = false;
+            script.id = 'jf-imdb-heatmap-js';
+            script.dataset.plugin = 'ImdbHeatmap';
+            script.src = '../ImdbHeatmap/script.js';
+            (document.head || document.documentElement).appendChild(script);
+        })();
+        """;
+
+    private static readonly string[] _assemblyNames =
+    [
+        "Jellyfin.Plugin.JavaScriptInjector",
+        "JSInjector"
+    ];
+
+    private static readonly string[] _registrarTypeNames =
+    [
+        "Jellyfin.Plugin.JavaScriptInjector.PluginInterface",
+        "Jellyfin.Plugin.JSInjector.PluginInterface",
+        "Jellyfin.Plugin.JavaScriptInjector.Services.JavaScriptRegistrationService",
+        "Jellyfin.Plugin.JSInjector.Services.ScriptInjector"
+    ];
+
+    private static readonly string[] _registerMethodNames = ["RegisterScript", "AddScript"];
 
     /// <summary>
-    /// Attempts to register the client loader script with JavaScript Injector.
+    /// Registers the loader script with JavaScript Injector, if it is installed.
+    /// Failures are logged and never prevent the server from starting.
     /// </summary>
-    /// <param name="logger">Optional logger instance.</param>
-    /// <returns>True if registration succeeded; otherwise false.</returns>
-    public static bool TryRegister(ILogger? logger = null)
-    {
-        return TrySetEnabled(logger, true);
-    }
-
-    /// <summary>
-    /// Registers or unregisters the script with JavaScript Injector.
-    /// </summary>
-    /// <param name="logger">Optional logger instance.</param>
-    /// <param name="enabled">Whether the script should be enabled.</param>
-    /// <returns>True if registration succeeded; otherwise false.</returns>
-    public static bool TrySetEnabled(ILogger? logger, bool enabled)
+    /// <param name="logger">Logger instance.</param>
+    public static void Register(ILogger logger)
     {
         try
         {
-            Plugin? plugin = Plugin.Instance;
+            var plugin = Plugin.Instance;
             if (plugin is null)
             {
-                logger?.LogWarning("[IMDb Heatmap] Plugin instance was not available for JavaScript Injector registration.");
-                return false;
+                logger.LogWarning("[IMDb Heatmap] Plugin instance was not available for JavaScript Injector registration.");
+                return;
             }
 
-            Assembly? javaScriptInjectorAssembly = AssemblyLoadContext.All
-                .SelectMany(context => context.Assemblies)
-                .Concat(AppDomain.CurrentDomain.GetAssemblies())
-                .Distinct()
-                .FirstOrDefault(assembly =>
-                    assembly.FullName?.Contains(JavaScriptInjectorAssemblyName, StringComparison.OrdinalIgnoreCase) == true ||
-                    assembly.FullName?.Contains("Jellyfin.Plugin.JSInjector", StringComparison.OrdinalIgnoreCase) == true ||
-                    assembly.FullName?.Contains("JSInjector", StringComparison.OrdinalIgnoreCase) == true);
-
-            if (javaScriptInjectorAssembly is null)
+            var assembly = FindAssembly();
+            if (assembly is null)
             {
-                logger?.LogInformation("[IMDb Heatmap] JavaScript Injector plugin assembly was not found in AppDomain.");
-                return false;
+                logger.LogInformation("[IMDb Heatmap] JavaScript Injector plugin is not installed.");
+                return;
             }
 
-            logger?.LogInformation("[IMDb Heatmap] Located JavaScript Injector assembly: {Assembly}", javaScriptInjectorAssembly.FullName);
-
-            Type? pluginInterfaceType = javaScriptInjectorAssembly.GetType(JavaScriptInjectorInterfaceTypeName)
-                ?? javaScriptInjectorAssembly.GetType("Jellyfin.Plugin.JSInjector.PluginInterface")
-                ?? javaScriptInjectorAssembly.GetType("Jellyfin.Plugin.JavaScriptInjector.Services.JavaScriptRegistrationService")
-                ?? javaScriptInjectorAssembly.GetType("Jellyfin.Plugin.JSInjector.Services.ScriptInjector");
-
-            if (pluginInterfaceType is null)
+            var registerScript = FindRegisterMethod(assembly);
+            if (registerScript is null)
             {
-                logger?.LogWarning("[IMDb Heatmap] JavaScript Injector plugin interface type was not found.");
-                return false;
+                logger.LogWarning("[IMDb Heatmap] No script registration method was found in {Assembly}.", assembly.FullName);
+                return;
             }
 
-            MethodInfo? registerScriptMethod = pluginInterfaceType.GetMethod("RegisterScript")
-                ?? pluginInterfaceType.GetMethod("AddScript");
-
-            if (registerScriptMethod is null)
+            var result = registerScript.Invoke(null, [BuildPayload(plugin)]);
+            if (result is not true)
             {
-                logger?.LogWarning("[IMDb Heatmap] RegisterScript method was not found on type {TypeName}.", pluginInterfaceType.FullName);
-                return false;
+                logger.LogWarning("[IMDb Heatmap] JavaScript Injector rejected the loader script registration. Result: {Result}", result);
+                return;
             }
 
-            JObject payload = new JObject
-            {
-                { "id", ScriptId },
-                { "name", "IMDb Heatmap & Chart loader" },
-                { "script", BuildLoaderScript() },
-                { "enabled", enabled },
-                { "requiresAuthentication", false },
-                { "pluginId", plugin.Id.ToString() },
-                { "pluginName", plugin.Name },
-                { "pluginVersion", typeof(JsInjectorIntegration).Assembly.GetName().Version?.ToString() ?? "1.0.0.0" }
-            };
-
-            object? registerResult = registerScriptMethod.Invoke(null, [payload]);
-            if (registerResult is not true)
-            {
-                logger?.LogWarning("[IMDb Heatmap] JavaScript Injector rejected the loader script registration. Result: {Result}", registerResult);
-                return false;
-            }
-
-            logger?.LogInformation(
-                "[IMDb Heatmap] Successfully {LoaderState} its JavaScript Injector loader script.",
-                enabled ? "enabled" : "disabled");
-            return true;
+            logger.LogInformation("[IMDb Heatmap] Registered the loader script with {Assembly}.", assembly.FullName);
         }
         catch (Exception ex)
         {
-            logger?.LogError(ex, "[IMDb Heatmap] Failed to register with the JavaScript Injector plugin.");
-            return false;
+            logger.LogError(ex, "[IMDb Heatmap] Failed to register with the JavaScript Injector plugin.");
         }
     }
 
-    private static string BuildLoaderScript()
+    // Plugins are loaded in their own contexts, so all of them have to be searched.
+    private static Assembly? FindAssembly() =>
+        AssemblyLoadContext.All
+            .SelectMany(context => context.Assemblies)
+            .FirstOrDefault(assembly => _assemblyNames.Any(name =>
+                assembly.FullName?.Contains(name, StringComparison.OrdinalIgnoreCase) == true));
+
+    private static MethodInfo? FindRegisterMethod(Assembly assembly)
     {
-        return """
-            (() => {
-                'use strict';
-
-                if (document.getElementById('jf-imdb-heatmap-js')
-                    || document.querySelector('script[data-plugin="ImdbHeatmap"]')) {
-                    return;
-                }
-
-                const css = document.createElement('link');
-                css.id = 'jf-imdb-heatmap-css';
-                css.rel = 'stylesheet';
-                css.href = '../ImdbHeatmap/style.css';
-                (document.head || document.documentElement).appendChild(css);
-
-                const script = document.createElement('script');
-                script.async = false;
-                script.id = 'jf-imdb-heatmap-js';
-                script.dataset.plugin = 'ImdbHeatmap';
-                script.src = '../ImdbHeatmap/script.js';
-                (document.head || document.documentElement).appendChild(script);
-            })();
-            """;
+        var registrar = _registrarTypeNames.Select(assembly.GetType).FirstOrDefault(type => type is not null);
+        return _registerMethodNames.Select(name => registrar?.GetMethod(name)).FirstOrDefault(method => method is not null);
     }
+
+    private static JObject BuildPayload(Plugin plugin) => new()
+    {
+        { "id", ScriptId },
+        { "name", "IMDb Heatmap & Chart loader" },
+        { "script", LoaderScript },
+        { "enabled", true },
+        { "requiresAuthentication", false },
+        { "pluginId", plugin.Id.ToString() },
+        { "pluginName", plugin.Name },
+        { "pluginVersion", plugin.Version.ToString() }
+    };
 }

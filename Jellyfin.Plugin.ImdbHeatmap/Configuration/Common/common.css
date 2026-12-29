@@ -63,10 +63,6 @@
     overflow: hidden;
 }
 
-.jf-ieg-panel[hidden] {
-    display: none !important;
-}
-
 .jf-ieg-body {
     padding: 0.72rem 0.82rem 0.82rem;
     background: rgba(0, 0, 0, 0.06);
@@ -111,10 +107,6 @@
 .jf-ieg-tab-btn.active {
     color: #fff;
     border-bottom: 2px solid #10b981;
-}
-
-.jf-ieg-tab-content[hidden] {
-    display: none !important;
 }
 
 /* Hover & Inspect Tooltip Popover */

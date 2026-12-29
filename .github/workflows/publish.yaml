@@ -36,7 +36,7 @@ jobs:
                   TAG_NAME="${{ github.event.release.tag_name }}"
                   TAG_NAME="${TAG_NAME#v}"
                   if [ -z "$TAG_NAME" ]; then
-                    TAG_NAME="1.0.3.0"
+                    TAG_NAME="1.0.4.0"
                   fi
 
                   # Fetch release asset info from GitHub API
@@ -67,15 +67,13 @@ jobs:
                   TAG_NAME="${{ github.event.release.tag_name }}"
                   TAG_NAME="${TAG_NAME#v}"
                   if [ -z "$TAG_NAME" ]; then
-                    TAG_NAME="1.0.3.0"
+                    TAG_NAME="1.0.4.0"
                   fi
                   ZIP_FILE=$(ls artifacts/*.zip | head -n 1)
                   ZIP_NAME=$(basename "$ZIP_FILE")
                   PLUGIN_URL="https://github.com/${{ github.repository }}/releases/download/${TAG_NAME}/${ZIP_NAME}"
                   python3 - "$ZIP_FILE" "$TAG_NAME" "$PLUGIN_URL" <<'PY'
                   import hashlib, json, sys, zipfile
-
-                  TARGET_ABIS = ['10.12.0.0', '10.11.0.0', '12.0.0.0']
 
                   zip_file, version, source_url = sys.argv[1:4]
 
@@ -99,15 +97,15 @@ jobs:
 
                   # Keep every other version; only drop entries for this exact version (re-run of the same release)
                   versions = [v for v in plugin.get('versions', []) if v['version'] != version]
-                  for abi in TARGET_ABIS:
-                      versions.append({
-                          'version': version,
-                          'changelog': meta['changelog'],
-                          'targetAbi': abi,
-                          'sourceUrl': source_url,
-                          'checksum': checksum,
-                          'timestamp': meta['timestamp'],
-                      })
+                  versions.append({
+                      'version': version,
+                      'changelog': meta['changelog'],
+                      # Minimum server version, set in build.yaml: later servers accept it too
+                      'targetAbi': meta['targetAbi'],
+                      'sourceUrl': source_url,
+                      'checksum': checksum,
+                      'timestamp': meta['timestamp'],
+                  })
                   versions.sort(key=lambda v: tuple(int(x) for x in v['version'].split('.')), reverse=True)
                   plugin['versions'] = versions
 
