@@ -223,10 +223,11 @@ async function main() {
         const series = await waitFor('the library scan', async () =>
             (await api('GET', '/Items?recursive=true&includeItemTypes=Series')).Items[0]);
         await waitFor('the episodes', async () => {
+            const scan = (await api('GET', '/ScheduledTasks')).find(task => task.Key === 'RefreshLibrary');
+            if (scan.State !== 'Idle') return false;
             if ((await api('GET', `/Shows/${series.Id}/Episodes`)).Items.length === RATINGS.flat().length) return true;
-            // Jellyfin 10.11.0 only links the episodes of a new series to it during a second scan
+            // Jellyfin 10.11.0 drops the episodes of a new series at the end of the first scan, until the next one
             await api('POST', '/Library/Refresh');
-            await sleep(3000);
             return false;
         });
         await runBrowser();
