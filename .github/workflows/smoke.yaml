@@ -1,0 +1,38 @@
+name: '🚬 Smoke Test'
+
+# Installs the zip built earlier in the same run on real Jellyfin servers, next to the real JavaScript Injector
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: Jellyfin ${{ matrix.jellyfin }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest supported server and the latest one
+        jellyfin: ['10.11.0', '12.4']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-artifact
+          path: artifacts
+
+      - run: npm ci
+        working-directory: tests/server
+
+      - run: node tests/server/smoke.js artifacts/*.zip ${{ matrix.jellyfin }} screenshots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ matrix.jellyfin }}
+          path: screenshots
+          if-no-files-found: ignore

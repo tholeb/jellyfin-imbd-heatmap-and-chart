@@ -44,6 +44,13 @@ The client-side logic has unit tests, which only need [Node.js](https://nodejs.o
 node --test tests/*.test.js
 ```
 
+CI also installs the built zip on real Jellyfin servers, next to the real JavaScript Injector. To run that check, with Docker and Chrome installed:
+
+```bash
+npm ci --prefix tests/server
+node tests/server/smoke.js path/to/plugin.zip 10.11.0 screenshots
+```
+
 ## 💡 Inspiration & Thanks
 
 - [Damocles-fr/jellyfin-imdb-episodes-heatmap-ratings-grid](https://github.com/Damocles-fr/jellyfin-imdb-episodes-heatmap-ratings-grid)
