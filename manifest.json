@@ -9,6 +9,14 @@
         "imageUrl": "https://raw.githubusercontent.com/tholeb/jellyfin-imbd-heatmap-and-chart/refs/heads/master/logo_landscape.jpg",
         "versions": [
             {
+                "version": "1.0.5.0",
+                "changelog": "- Fix the plugin not loading on Jellyfin 10.11 servers: 1.0.4.0 was built for Jellyfin 12 only\n",
+                "targetAbi": "10.11.0.0",
+                "sourceUrl": "https://github.com/tholeb/jellyfin-imbd-heatmap-and-chart/releases/download/1.0.5.0/imdb-heatmap-chart_1.0.5.0.zip",
+                "checksum": "92c04e6000d9a27ee296cb6734675e02",
+                "timestamp": "2026-12-31T12:17:47Z"
+            },
+            {
                 "version": "1.0.4.0",
                 "changelog": "- Fix the plugin not loading on Jellyfin 10.11 servers\n- Show the ratings again after a temporary CDN failure\n- Show the rating in chart popovers for episodes missing from the library\n- Stop requesting missing IMDb datasets on every page load\n",
                 "targetAbi": "10.11.0.0",
