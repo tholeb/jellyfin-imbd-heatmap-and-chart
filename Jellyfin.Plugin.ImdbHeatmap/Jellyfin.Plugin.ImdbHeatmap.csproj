@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net9.0;net10.0</TargetFrameworks>
+    <!-- The .NET version of the oldest supported server; later servers load it too -->
+    <TargetFrameworks>net9.0</TargetFrameworks>
     <RootNamespace>Jellyfin.Plugin.ImdbHeatmap</RootNamespace>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

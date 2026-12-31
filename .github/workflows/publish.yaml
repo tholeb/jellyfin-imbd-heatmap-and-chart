@@ -4,7 +4,6 @@ on:
     release:
         types:
             - released
-    workflow_dispatch:
 
 permissions:
     contents: write
@@ -16,13 +15,20 @@ jobs:
         with:
             version: ${{ github.event.release.tag_name }}
             is-unstable: ${{ github.event.release.prerelease }}
+            # The default follows the latest Jellyfin, whose .NET version older servers cannot load
+            dotnet-target: net9.0
         secrets:
             deploy-host: ${{ secrets.DEPLOY_HOST }}
             deploy-user: ${{ secrets.DEPLOY_USER }}
             deploy-key: ${{ secrets.DEPLOY_KEY }}
 
-    update-manifest:
+    # Keeps a release that does not work out of the catalog
+    smoke:
         needs: publish
+        uses: ./.github/workflows/smoke.yaml
+
+    update-manifest:
+        needs: smoke
         runs-on: ubuntu-latest
         steps:
             - name: Checkout Repository
@@ -35,9 +41,6 @@ jobs:
                   mkdir -p artifacts
                   TAG_NAME="${{ github.event.release.tag_name }}"
                   TAG_NAME="${TAG_NAME#v}"
-                  if [ -z "$TAG_NAME" ]; then
-                    TAG_NAME="1.0.4.0"
-                  fi
 
                   # Fetch release asset info from GitHub API
                   RELEASE_JSON=$(curl -sH "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
@@ -66,52 +69,10 @@ jobs:
               run: |
                   TAG_NAME="${{ github.event.release.tag_name }}"
                   TAG_NAME="${TAG_NAME#v}"
-                  if [ -z "$TAG_NAME" ]; then
-                    TAG_NAME="1.0.4.0"
-                  fi
                   ZIP_FILE=$(ls artifacts/*.zip | head -n 1)
                   ZIP_NAME=$(basename "$ZIP_FILE")
                   PLUGIN_URL="https://github.com/${{ github.repository }}/releases/download/${TAG_NAME}/${ZIP_NAME}"
-                  python3 - "$ZIP_FILE" "$TAG_NAME" "$PLUGIN_URL" <<'PY'
-                  import hashlib, json, sys, zipfile
-
-                  zip_file, version, source_url = sys.argv[1:4]
-
-                  with zipfile.ZipFile(zip_file) as zf:
-                      meta = json.loads(zf.read('meta.json'))
-                  with open(zip_file, 'rb') as f:
-                      checksum = hashlib.md5(f.read()).hexdigest()
-
-                  if meta['version'] != version:
-                      print(f"::warning::meta.json version {meta['version']} does not match release tag {version}; using the tag")
-
-                  with open('manifest.json', 'r') as f:
-                      manifest = json.load(f)
-
-                  plugin = next((p for p in manifest if p['guid'] == meta['guid']), None)
-                  if plugin is None:
-                      plugin = {'guid': meta['guid'], 'versions': []}
-                      manifest.append(plugin)
-                  for key in ('name', 'description', 'overview', 'owner', 'category'):
-                      plugin[key] = meta[key]
-
-                  # Keep every other version; only drop entries for this exact version (re-run of the same release)
-                  versions = [v for v in plugin.get('versions', []) if v['version'] != version]
-                  versions.append({
-                      'version': version,
-                      'changelog': meta['changelog'],
-                      # Minimum server version, set in build.yaml: later servers accept it too
-                      'targetAbi': meta['targetAbi'],
-                      'sourceUrl': source_url,
-                      'checksum': checksum,
-                      'timestamp': meta['timestamp'],
-                  })
-                  versions.sort(key=lambda v: tuple(int(x) for x in v['version'].split('.')), reverse=True)
-                  plugin['versions'] = versions
-
-                  with open('manifest.json', 'w') as f:
-                      json.dump(manifest, f, indent=4)
-                  PY
+                  python3 .github/scripts/update_manifest.py "$ZIP_FILE" "$TAG_NAME" "$PLUGIN_URL"
 
             - name: Clean up artifacts
               run: rm -rf artifacts

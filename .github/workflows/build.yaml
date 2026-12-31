@@ -16,3 +16,10 @@ on:
 jobs:
   call:
     uses: jellyfin/jellyfin-meta-plugins/.github/workflows/build.yaml@master
+    with:
+      # The default follows the latest Jellyfin, whose .NET version older servers cannot load
+      dotnet-target: net9.0
+
+  smoke:
+    needs: call
+    uses: ./.github/workflows/smoke.yaml
