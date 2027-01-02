@@ -150,6 +150,19 @@ async function installPlugins(plugins) {
     }
 }
 
+/** Browsers keep the client files, and only download them again when the plugin changes. */
+async function checkCaching() {
+    for (const file of ['script.js', 'style.css']) {
+        const url = `${SERVER}/ImdbHeatmap/${file}`;
+        const first = await fetch(url);
+        assert.equal(first.status, 200);
+        assert.equal(first.headers.get('cache-control'), 'no-cache');
+        assert.ok((await first.text()).length > 0);
+        const again = await fetch(url, { headers: { 'If-None-Match': first.headers.get('etag') } });
+        assert.equal(again.status, 304, `${file} is not sent again when unchanged`);
+    }
+}
+
 // --- Browser ---
 
 async function signIn(page) {
@@ -187,6 +200,40 @@ async function checkSeriesPage(page) {
     await screenshot(page, 'chart');
 }
 
+async function checkKeyboard(page) {
+    const popover = page.locator('#jf-hover-tooltip.visible');
+    await page.locator('.jf-ieg-tab-btn').nth(1).focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.getByRole('tabpanel', { name: 'Grid' }).waitFor();
+    assert.equal(await page.getByRole('tab', { selected: true }).innerText(), 'Grid');
+
+    await page.keyboard.press('Tab'); // The chart tab, then the axes button and both season links
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
+    await popover.waitFor();
+    assert.match(await popover.innerText(), /S1E1 • Episode 1/);
+    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), `S1E1 • Episode 1: ${RATINGS[0][0]}`);
+    await page.keyboard.press('Escape');
+    await popover.waitFor({ state: 'hidden' });
+}
+
+/** The settings page lists every language, follows the selected one, and saves. */
+async function checkSettingsPage(page) {
+    await page.goto(`${SERVER}/web/#/configurationpage?name=${encodeURIComponent(PLUGIN)}`);
+    const settings = page.locator('#ImdbHeatmapConfigPage').filter({ visible: true });
+    const languages = settings.locator('#Language');
+    await languages.locator('option[value=fr]').waitFor({ state: 'attached' });
+    assert.deepEqual(await languages.locator('option').allInnerTexts(), ['Auto-detect (Browser / Client)', 'English', 'Français']);
+
+    await languages.selectOption('fr');
+    await settings.locator('#ShowSpecials').evaluate(box => { box.checked = true; });
+    await settings.locator('button[type=submit]').click();
+    await settings.getByText('Enregistrer la configuration').waitFor();
+    const { Id } = await findPlugin(PLUGIN);
+    const config = await api('GET', `/Plugins/${Id}/Configuration`);
+    assert.deepEqual([config.Language, config.ShowSpecials, config.EnableChart], ['fr', true, true]);
+    if (screenshotDir) await page.screenshot({ path: path.join(screenshotDir, `settings-${jellyfinVersion}.png`) });
+}
+
 async function screenshot(page, name) {
     if (!screenshotDir) return;
     const block = page.locator('.jf-ieg-box');
@@ -199,6 +246,8 @@ async function runBrowser() {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, locale: 'en-US' });
     try {
         await checkSeriesPage(page);
+        await checkKeyboard(page);
+        await checkSettingsPage(page);
     } catch (e) {
         if (screenshotDir) await page.screenshot({ path: path.join(screenshotDir, `failure-${jellyfinVersion}.png`) });
         throw e;
@@ -219,6 +268,7 @@ async function main() {
         await serverReady();
         await completeSetup();
         await installPlugins([{ name: PLUGIN, version, repository: `${REPOSITORY}/manifest.json` }, INJECTOR]);
+        await checkCaching();
         await addLibrary(); // Restarting the server would interrupt the scan
         const series = await waitFor('the library scan', async () =>
             (await api('GET', '/Items?recursive=true&includeItemTypes=Series')).Items[0]);

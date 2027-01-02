@@ -37,12 +37,13 @@ test('ensureConfig applies the server configuration and translations', async () 
     const app = loadApp({
         getJSON: async url => url.includes('Translations')
             ? { Season: url.endsWith('lang=fr') ? 'Saison' : 'Season' }
-            : { EnableChart: false, InvertGridDefault: true, DatasetBaseUrl: 'https://example.test/shows//', Language: 'fr' }
+            : { EnableChart: false, InvertGridDefault: true, ShowSpecials: true, DatasetBaseUrl: 'https://example.test/shows//', Language: 'fr' }
     });
     await app.ensureConfig();
     assert.equal(app.config.enableChart, false);
     assert.equal(app.config.enableHeatmap, true);
     assert.equal(app.config.invertGridDefault, true);
+    assert.equal(app.config.showSpecials, true);
     assert.equal(app.config.datasetBaseUrl, 'https://example.test/shows');
     assert.equal(app.i18n.Season, 'Saison');
 });
@@ -60,4 +61,23 @@ test('translations default to the browser language', async () => {
     const app = loadApp({ getJSON: async url => { urls.push(url); return {}; } });
     await app.ensureConfig();
     assert.deepEqual(urls, ['ImdbHeatmap/Config', 'ImdbHeatmap/Translations?lang=en']);
+});
+
+test('links point to the item in this Jellyfin, or to IMDb', () => {
+    const at = pathname => loadApp({ location: { pathname } });
+    assert.equal(at('/web/index.html').detailsUrl('a b', 's'), 'http://jellyfin/web/#/details?id=a%20b&serverId=s');
+    assert.equal(at('/media/web/').detailsUrl('a', 's'), 'http://jellyfin/media/web/#/details?id=a&serverId=s');
+    assert.equal(at('/web/').imdbTitleUrl('tt1'), 'https://www.imdb.com/title/tt1/');
+});
+
+test('the item is read from the query string or the hash route', () => {
+    const ids = location => { const app = loadApp({ location }); return [app.itemIdFromUrl(), app.serverIdFromUrl()]; };
+    assert.deepEqual(ids({ hash: '#/details?id=a%20b&serverId=s' }), ['a b', 's']);
+    assert.deepEqual(ids({ search: '?id=q&serverId=s' }), ['q', 's']);
+    assert.deepEqual(ids({ hash: '#/home' }), ['', '']);
+});
+
+test('season headers are short', () => {
+    const { seasonShortName } = loadApp();
+    assert.deepEqual([2, 0].map(seasonShortName), ['S2', 'SP']);
 });

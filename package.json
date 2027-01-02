@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc",
+    "bundle": "esbuild Jellyfin.Plugin.ImdbHeatmap/Configuration/Common/app.tsx --bundle --minify --target=es2019 --charset=utf8",
+    "test": "node --test tests/*.test.js"
+  },
+  "devDependencies": {
+    "chart.js": "4.6.4",
+    "esbuild": "0.28.2",
+    "preact": "10.29.8",
+    "typescript": "7.1.2"
+  }
+}
