@@ -19,17 +19,6 @@ public class ImdbHeatmapController : ControllerBase
     private const string AutoLanguage = "auto";
     private const string DefaultLanguage = "en";
 
-    // Order matters: core.js defines what the other scripts build upon, and app.js starts everything.
-    private static readonly string[] _scripts =
-    [
-        "Configuration.Common.core.js",
-        "Configuration.Common.data.js",
-        "Configuration.Common.popover.js",
-        "Configuration.Heatmap.heatmap.js",
-        "Configuration.Chart.chart.js",
-        "Configuration.Common.app.js"
-    ];
-
     private static readonly string[] _stylesheets =
     [
         "Configuration.Common.common.css",
@@ -43,7 +32,7 @@ public class ImdbHeatmapController : ControllerBase
     /// <returns>JavaScript file content.</returns>
     [HttpGet("script.js")]
     [Produces("application/javascript")]
-    public ActionResult GetClientScript() => Content(ReadResources(_scripts), "application/javascript");
+    public ActionResult GetClientScript() => Content(ReadResource("script.js"), "application/javascript");
 
     /// <summary>
     /// Serves the stylesheet for IMDb Heatmap &amp; Chart.

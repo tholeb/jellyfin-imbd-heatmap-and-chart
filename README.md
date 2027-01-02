@@ -34,14 +34,19 @@ To install and receive automatic updates directly inside Jellyfin:
 
 ## 🔧 Building from source
 
+Requires the .NET SDK (9 or later) and [Node.js](https://nodejs.org) 20 or later with npm.
+
 ```bash
 dotnet build
 ```
 
-The client-side logic has unit tests, which only need [Node.js](https://nodejs.org) 20 or later:
+The client script is written in TypeScript (`Jellyfin.Plugin.ImdbHeatmap/Configuration`). `dotnet build` installs the npm dependencies, type-checks it and compiles it to a single JavaScript file embedded in the plugin.
+
+The client-side logic has unit tests:
 
 ```bash
-node --test tests/*.test.js
+npm ci
+npm test
 ```
 
 CI also installs the built zip on real Jellyfin servers, next to the real JavaScript Injector. To run that check, with Docker and Chrome installed:

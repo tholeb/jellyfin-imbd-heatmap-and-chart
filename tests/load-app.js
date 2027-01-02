@@ -1,11 +1,20 @@
 'use strict';
 
-const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const esbuild = require('esbuild');
 
 const CONFIGURATION = path.join(__dirname, '../Jellyfin.Plugin.ImdbHeatmap/Configuration');
-const SCRIPTS = ['Common/core.js', 'Common/data.js', 'Common/popover.js', 'Chart/chart.js'];
+const MODULES = ['Common/core', 'Common/data', 'Chart/chart'];
+
+// Everything the modules export, as a single script defining `app`
+const SCRIPT = esbuild.buildSync({
+    stdin: { contents: MODULES.map(file => `export * from './${file}';`).join('\n'), resolveDir: CONFIGURATION },
+    bundle: true,
+    format: 'iife',
+    globalName: 'app',
+    write: false
+}).outputFiles[0].text;
 
 function createStorage() {
     const values = new Map();
@@ -15,7 +24,7 @@ function createStorage() {
     };
 }
 
-/** Loads the client scripts the way the browser does, with the given `fetch` and Jellyfin `getJSON`. */
+/** Loads a fresh copy of the client modules, with the given `fetch` and Jellyfin `getJSON`. */
 module.exports = function loadApp({ fetch, getJSON = async () => ({}), token = 'token' } = {}) {
     const window = {
         localStorage: createStorage(),
@@ -30,8 +39,8 @@ module.exports = function loadApp({ fetch, getJSON = async () => ({}), token = '
         navigator: { language: 'en' },
         location: { origin: 'http://jellyfin', pathname: '/web/', search: '', hash: '' }
     });
-    SCRIPTS.forEach(file => vm.runInContext(fs.readFileSync(path.join(CONFIGURATION, file), 'utf8'), context, file));
-    return window.ImdbHeatmapApp;
+    vm.runInContext(SCRIPT, context);
+    return context.app;
 };
 
 /** Objects made in another context have foreign prototypes, which deepStrictEqual rejects. */

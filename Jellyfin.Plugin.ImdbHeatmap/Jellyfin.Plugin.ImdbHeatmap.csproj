@@ -31,9 +31,27 @@
 
   <ItemGroup>
     <None Remove="Configuration\**\*" />
-    <EmbeddedResource Include="Configuration\**\*" />
+    <EmbeddedResource Include="Configuration\**\*" Exclude="**\*.ts;**\*.tsx" />
     <None Remove="Localization\*.json" />
     <EmbeddedResource Include="Localization\*.json" />
   </ItemGroup>
+
+  <!-- npm ci writes node_modules/.package-lock.json, so it only runs again when the dependencies change -->
+  <Target Name="InstallClientDependencies" Inputs="..\package-lock.json" Outputs="..\node_modules\.package-lock.json">
+    <Exec Command="npm ci --no-audit --no-fund" WorkingDirectory=".." />
+  </Target>
+
+  <!-- Type-checks the client and compiles it into the single script.js that the plugin serves -->
+  <Target Name="BuildClientScript" BeforeTargets="BeforeBuild" DependsOnTargets="InstallClientDependencies">
+    <PropertyGroup>
+      <ClientScript>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)script.js</ClientScript>
+    </PropertyGroup>
+    <Exec Command="npm run typecheck" WorkingDirectory=".." />
+    <Exec Command="npm run bundle -- &quot;--outfile=$(ClientScript)&quot;" WorkingDirectory=".." />
+    <ItemGroup>
+      <EmbeddedResource Include="$(ClientScript)" LogicalName="$(RootNamespace).script.js" />
+      <FileWrites Include="$(ClientScript)" />
+    </ItemGroup>
+  </Target>
 
 </Project>
