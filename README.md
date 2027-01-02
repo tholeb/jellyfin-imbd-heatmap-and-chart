@@ -14,7 +14,7 @@ When hovering over an episode, a tooltip is displayed with the episode title, su
 
 ![Chart](images/chart.png)
 
-The plugin is available in english and french. [Feel free to propose a PR for your language !](https://github.com/tholeb/jellyfin-imbd-heatmap-and-chart/tree/2f1e9c875518e885d9e6fa9b312107abf8852738/Jellyfin.Plugin.ImdbHeatmap/Localization)
+The plugin is available in English and French. To add your language, copy [`en.json`](Jellyfin.Plugin.ImdbHeatmap/Localization/en.json) to a file named after its two-letter code, translate it, and open a PR: the settings page lists it automatically.
 
 
 ## 📦 Installation & Plugin Updates

@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Mime;
 using System.Text;
+using System.Text.Json;
 using Jellyfin.Plugin.ImdbHeatmap.Configuration;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -23,6 +25,8 @@ public class ImdbHeatmapController : ControllerBase
 
     // Identifies the build, so it changes whenever an embedded file does
     private static readonly EntityTagHeaderValue _buildTag = new($"\"{typeof(Plugin).Module.ModuleVersionId:N}\"");
+
+    private static readonly Lazy<SortedDictionary<string, string>> _languages = new(ReadLanguages);
 
     private static readonly string[] _stylesheets =
     [
@@ -54,6 +58,14 @@ public class ImdbHeatmapController : ControllerBase
     [HttpGet("Config")]
     [Produces(MediaTypeNames.Application.Json)]
     public ActionResult<PluginConfiguration> GetConfig() => Ok(GetConfiguration());
+
+    /// <summary>
+    /// Gets the available languages, which are the files in the Localization folder.
+    /// </summary>
+    /// <returns>The language names by code (e.g., 'en').</returns>
+    [HttpGet("Languages")]
+    [Produces(MediaTypeNames.Application.Json)]
+    public ActionResult<IDictionary<string, string>> GetLanguages() => Ok(_languages.Value);
 
     /// <summary>
     /// Gets translations dictionary for requested language code (e.g., 'en', 'fr-CA').
@@ -89,6 +101,20 @@ public class ImdbHeatmapController : ControllerBase
     /// </summary>
     private static string LocalizationResource(string languageCode) =>
         $"Localization.{languageCode.Split('-', '_')[0].ToLowerInvariant()}.json";
+
+    private static SortedDictionary<string, string> ReadLanguages()
+    {
+        var prefix = $"{typeof(Plugin).Namespace}.Localization.";
+        var languages = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var resource in typeof(Plugin).Assembly.GetManifestResourceNames().Where(name => name.StartsWith(prefix, StringComparison.Ordinal)))
+        {
+            var code = Path.GetFileNameWithoutExtension(resource[prefix.Length..]);
+            using var translations = JsonDocument.Parse(ReadResource(LocalizationResource(code)));
+            languages[code] = translations.RootElement.GetProperty("LanguageName").GetString() ?? code;
+        }
+
+        return languages;
+    }
 
     private static string ReadResources(string[] names) => string.Join('\n', names.Select(ReadResource));
 

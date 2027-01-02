@@ -1,5 +1,7 @@
 // Shared foundations: configuration, translations, caching, Jellyfin API access and URL helpers.
 
+import english from '../../Localization/en.json';
+
 /** The parts of the Jellyfin web client's API client that we use. */
 interface ApiClient {
     getJSON(url: string): Promise<unknown>;
@@ -40,24 +42,7 @@ export const config = {
 };
 
 // English defaults, used until the server translations are loaded
-export const i18n = {
-    Title: 'IMDb Episodes Grid',
-    Grid: 'Grid',
-    Chart: 'Chart',
-    Season: 'Season',
-    SeasonShort: 'S',
-    EpisodeShort: 'E',
-    EpisodeCumulative: 'Cumulative Episode',
-    ImdbRating: 'IMDb Rating',
-    Average: 'Avg',
-    Trend: 'Trend',
-    GlobalTrend: 'Global Trend',
-    InvertAxes: 'Invert grid axes',
-    NoSynopsis: 'No synopsis available.',
-    Loading: 'Loading...',
-    ViewEpisode: 'View Episode',
-    OpenOnImdb: 'Open on IMDb'
-};
+export const i18n = { ...english };
 
 export const log = (...args: unknown[]) => console.log('[JF-IEG]', ...args);
 export const warn = (...args: unknown[]) => console.warn('[JF-IEG]', ...args);

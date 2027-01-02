@@ -1,4 +1,5 @@
 {
+  "LanguageName": "English",
   "Title": "IMDb Episodes Grid",
   "Grid": "Grid",
   "Chart": "Chart",
@@ -14,5 +15,24 @@
   "NoSynopsis": "No synopsis available.",
   "Loading": "Loading...",
   "ViewEpisode": "View Episode",
-  "OpenOnImdb": "Open on IMDb"
+  "OpenOnImdb": "Open on IMDb",
+  "Episode": "Episode",
+  "Close": "Close",
+  "ConfigTitle": "IMDb Heatmap & Chart Settings",
+  "ConfigEnableHeatmap": "Enable IMDb Ratings Heatmap Grid",
+  "ConfigEnableHeatmapHelp": "Displays an interactive season/episode rating matrix on TV series pages.",
+  "ConfigEnableChart": "Enable Episode Rating Chart",
+  "ConfigEnableChartHelp": "Displays a cumulative episode note chart with season and series trendlines.",
+  "ConfigInvertGrid": "Invert Grid Axes by Default",
+  "ConfigInvertGridHelp": "Swaps seasons and episodes on the heatmap grid by default.",
+  "ConfigLanguage": "Display Language",
+  "ConfigLanguageAuto": "Auto-detect (Browser / Client)",
+  "ConfigLanguageHelp": "Language of the ratings grid, the chart and this page.",
+  "ConfigCacheTtl": "Dataset Cache TTL (Hours)",
+  "ConfigCacheTtlHelp": "How long fetched IMDb episode dataset ratings are cached in browser session storage.",
+  "ConfigDatasetUrl": "Dataset CDN Base URL",
+  "ConfigDatasetUrlHelp": "Base URL to fetch IMDb episode JSON datasets (e.g. GitHub CDN).",
+  "ConfigSave": "Save Configuration",
+  "ConfigIntegration": "Web Client Integration",
+  "ConfigIntegrationHelp": "If the JavaScript Injector plugin is installed, the script is added automatically. Otherwise, add this line to Dashboard > General > Custom JavaScript code:"
 }

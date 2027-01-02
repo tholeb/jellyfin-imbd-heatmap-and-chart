@@ -115,7 +115,7 @@ async function fetchEpisodeItem(id: string): Promise<JellyfinItem | null> {
 function buildCloseButton() {
     const button = el('button', 'jf-tooltip-close', '×');
     button.type = 'button';
-    button.setAttribute('aria-label', 'Close');
+    button.setAttribute('aria-label', i18n.Close);
     button.addEventListener('click', e => {
         e.stopPropagation();
         hidePopover();
@@ -183,13 +183,13 @@ export async function showPopover(
     // There is no hover on mobile, so the popover always needs an explicit way out
     isPinned = pinned || isMobile();
     const action = showAction ? buildAction(episode, serverId) : null;
-    const title = item.Name || episode.name || 'Episode ' + episode.epNum;
+    const title = item.Name || episode.name || `${i18n.Episode} ${episode.epNum}`;
 
     const popover = getPopover();
     popover.textContent = '';
     popover.append(...[
         isPinned && buildCloseButton(),
-        el('div', 'jf-tooltip-title', `S${episode.seasonNum}E${episode.epNum} • ${title}`),
+        el('div', 'jf-tooltip-title', `${i18n.SeasonShort}${episode.seasonNum}${i18n.EpisodeShort}${episode.epNum} • ${title}`),
         buildMeta(describeMeta(episode, item)),
         el('div', 'jf-tooltip-overview', item.Overview || i18n.NoSynopsis),
         action

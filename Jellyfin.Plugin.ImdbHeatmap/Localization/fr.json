@@ -1,4 +1,5 @@
 {
+  "LanguageName": "Français",
   "Title": "Grille des épisodes IMDb",
   "Grid": "Grille",
   "Chart": "Graphique",
@@ -14,5 +15,24 @@
   "NoSynopsis": "Aucun synopsis disponible.",
   "Loading": "Chargement...",
   "ViewEpisode": "Voir l'épisode",
-  "OpenOnImdb": "Ouvrir sur IMDb"
+  "OpenOnImdb": "Ouvrir sur IMDb",
+  "Episode": "Épisode",
+  "Close": "Fermer",
+  "ConfigTitle": "Paramètres d'IMDb Heatmap & Chart",
+  "ConfigEnableHeatmap": "Activer la grille des notes IMDb",
+  "ConfigEnableHeatmapHelp": "Affiche une grille interactive des notes par saison et épisode sur les pages des séries.",
+  "ConfigEnableChart": "Activer le graphique des notes",
+  "ConfigEnableChartHelp": "Affiche un graphique des notes de tous les épisodes, avec les tendances par saison et de la série.",
+  "ConfigInvertGrid": "Inverser les axes de la grille par défaut",
+  "ConfigInvertGridHelp": "Échange les saisons et les épisodes de la grille par défaut.",
+  "ConfigLanguage": "Langue d'affichage",
+  "ConfigLanguageAuto": "Détection automatique (navigateur / client)",
+  "ConfigLanguageHelp": "Langue de la grille, du graphique et de cette page.",
+  "ConfigCacheTtl": "Durée du cache des notes (heures)",
+  "ConfigCacheTtlHelp": "Durée de conservation des notes IMDb dans le stockage de session du navigateur.",
+  "ConfigDatasetUrl": "URL de base des données IMDb",
+  "ConfigDatasetUrlHelp": "URL de base des fichiers JSON contenant les notes des épisodes (par ex. un CDN GitHub).",
+  "ConfigSave": "Enregistrer la configuration",
+  "ConfigIntegration": "Intégration au client web",
+  "ConfigIntegrationHelp": "Si le plugin JavaScript Injector est installé, le script est ajouté automatiquement. Sinon, ajoutez cette ligne dans Tableau de bord > Général > Code JavaScript personnalisé :"
 }
