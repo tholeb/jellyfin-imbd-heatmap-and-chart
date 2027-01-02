@@ -150,6 +150,19 @@ async function installPlugins(plugins) {
     }
 }
 
+/** Browsers keep the client files, and only download them again when the plugin changes. */
+async function checkCaching() {
+    for (const file of ['script.js', 'style.css']) {
+        const url = `${SERVER}/ImdbHeatmap/${file}`;
+        const first = await fetch(url);
+        assert.equal(first.status, 200);
+        assert.equal(first.headers.get('cache-control'), 'no-cache');
+        assert.ok((await first.text()).length > 0);
+        const again = await fetch(url, { headers: { 'If-None-Match': first.headers.get('etag') } });
+        assert.equal(again.status, 304, `${file} is not sent again when unchanged`);
+    }
+}
+
 // --- Browser ---
 
 async function signIn(page) {
@@ -219,6 +232,7 @@ async function main() {
         await serverReady();
         await completeSetup();
         await installPlugins([{ name: PLUGIN, version, repository: `${REPOSITORY}/manifest.json` }, INJECTOR]);
+        await checkCaching();
         await addLibrary(); // Restarting the server would interrupt the scan
         const series = await waitFor('the library scan', async () =>
             (await api('GET', '/Items?recursive=true&includeItemTypes=Series')).Items[0]);

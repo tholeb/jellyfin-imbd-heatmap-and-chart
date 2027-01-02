@@ -2,7 +2,7 @@
   "private": true,
   "scripts": {
     "typecheck": "tsc",
-    "bundle": "esbuild Jellyfin.Plugin.ImdbHeatmap/Configuration/Common/app.tsx --bundle --target=es2019 --charset=utf8",
+    "bundle": "esbuild Jellyfin.Plugin.ImdbHeatmap/Configuration/Common/app.tsx --bundle --minify --target=es2019 --charset=utf8",
     "test": "node --test tests/*.test.js"
   },
   "devDependencies": {
