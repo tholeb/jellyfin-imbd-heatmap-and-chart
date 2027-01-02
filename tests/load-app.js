@@ -24,8 +24,8 @@ function createStorage() {
     };
 }
 
-/** Loads a fresh copy of the client modules, with the given `fetch` and Jellyfin `getJSON`. */
-module.exports = function loadApp({ fetch, getJSON = async () => ({}), token = 'token' } = {}) {
+/** Loads a fresh copy of the client modules, with the given `fetch`, Jellyfin `getJSON` and `location`. */
+module.exports = function loadApp({ fetch, getJSON = async () => ({}), token = 'token', location = {} } = {}) {
     const window = {
         localStorage: createStorage(),
         sessionStorage: createStorage(),
@@ -37,7 +37,7 @@ module.exports = function loadApp({ fetch, getJSON = async () => ({}), token = '
         URLSearchParams,
         console: { log() { }, warn() { } },
         navigator: { language: 'en' },
-        location: { origin: 'http://jellyfin', pathname: '/web/', search: '', hash: '' }
+        location: { origin: 'http://jellyfin', pathname: '/web/', search: '', hash: '', ...location }
     });
     vm.runInContext(SCRIPT, context);
     return context.app;

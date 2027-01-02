@@ -10,7 +10,7 @@ const noLibrary = { seasonsByNum: {}, seasonIds: {} };
 
 test('toRating only accepts ratings in ]0, 10]', () => {
     const { toRating } = loadApp();
-    assert.deepEqual([8.5, '7.1', 10].map(toRating), [8.5, 7.1, 10]);
+    assert.deepEqual([8.5, '7.1', 10, 0.5].map(toRating), [8.5, 7.1, 10, 0.5]);
     assert.deepEqual([0, -1, 10.1, null, undefined, '', 'N/A'].map(toRating), Array(7).fill(null));
 });
 
@@ -73,7 +73,10 @@ test('mergeSeasons prefers the dataset and fills the gaps from the library', () 
         { Id: 'b', ParentIndexNumber: 1, IndexNumber: 2, Name: 'Two', CommunityRating: 6 },
         { Id: 'c', ParentIndexNumber: 2, IndexNumber: 1, Name: 'Other' },
         { Id: 'special', ParentIndexNumber: 0, IndexNumber: 1 },
-        { Id: 'unnumbered', ParentIndexNumber: 1 }
+        { Id: 'unnumbered', ParentIndexNumber: 1 },
+        { Id: 'no season', IndexNumber: 1 },
+        { Id: 'episode 0', ParentIndexNumber: 1, IndexNumber: 0 },
+        { Id: 'negative', ParentIndexNumber: -1, IndexNumber: 1 }
     ]);
     assert.deepEqual(plain(mergeSeasons(dataset, { seasonsByNum, seasonIds: { 1: 's1' } })), [
         {
@@ -140,4 +143,19 @@ test('specials are only shown when enabled, after the other seasons', () => {
     assert.deepEqual(shown(), [[1, '', 'a'], [2, '', 'b']]);
     app.config.showSpecials = true;
     assert.deepEqual(shown(), [[1, '', 'a'], [2, '', 'b'], [0, 's0', 'special']]);
+});
+
+test('every series has its own requests and cache', async () => {
+    const urls = [];
+    const app = loadApp({
+        fetch: async url => { urls.push(url); return response(200, { seasons: { 1: { 1: { i: url } } } }); },
+        getJSON: async url => { urls.push(url); return { Id: url, Items: [{ Id: url, ParentIndexNumber: 1, IndexNumber: 1, IndexNumberEnd: 1 }] }; }
+    });
+    app.config.datasetBaseUrl = 'https://example.test';
+    for (const id of ['a', 'b', 'a']) {
+        assert.equal((await app.fetchDataset('tt' + id))[1][0].id, `tthttps://example.test/tt${id}.json`);
+        assert.equal((await app.fetchItem(id)).Id, `Items/${id}?Fields=ProviderIds`);
+        assert.match((await app.loadSeasons(id, 'tt' + id))[0].episodes[0].jfId, new RegExp(`^Shows/${id}/Episodes`));
+    }
+    assert.equal(new Set(urls).size, urls.length, 'nothing is requested twice');
 });
