@@ -109,6 +109,13 @@
     border-bottom: 2px solid #10b981;
 }
 
+/* Outweighs the rules that remove the outline for the mouse */
+[data-jf-ieg-root="1"] :focus-visible,
+#jf-hover-tooltip :focus-visible {
+    outline: 2px solid #fff !important;
+    outline-offset: -2px;
+}
+
 /* Hover & Inspect Tooltip Popover */
 #jf-hover-tooltip {
     position: fixed;

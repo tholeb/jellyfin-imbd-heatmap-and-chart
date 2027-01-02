@@ -3,7 +3,7 @@
 import { useRef, useState } from 'preact/hooks';
 import { detailsUrl, getInverted, i18n, imdbTitleUrl, seasonName, seasonShortName, setInverted } from '../Common/core';
 import type { Episode, Season } from '../Common/data';
-import { episodeDetails, hidePopover, isMobile, scheduleHidePopover, showPopover } from '../Common/popover';
+import { episodeDetails, episodeTitle, hidePopover, isMobile, scheduleHidePopover, showPopover } from '../Common/popover';
 
 const RATING_COLORS = [
     { min: 9.5, h: 210, s: 90, l: 52, glow: true },
@@ -115,14 +115,14 @@ export function HeatmapGrid({ seasons, imdbId, serverId, seriesName }: HeatmapGr
         if (!episode) return <div class="jf-ieg-cell jf-ieg-ghost" aria-hidden="true"></div>;
 
         const { rating } = episode;
-        const showEpisode = (e: MouseEvent, pinned: boolean) => showPopover(
-            episodeDetails(episode, season.num),
-            { x: e.clientX, y: e.clientY, serverId, pinned }
-        );
+        const details = episodeDetails(episode, season.num);
+        const showEpisode = (e: MouseEvent, pinned: boolean) =>
+            showPopover(details, { x: e.clientX, y: e.clientY, serverId, pinned });
 
         return (
             <a class={'jf-ieg-cell emby-button button-link ' + (rating != null ? 'jf-ieg-rating' : 'jf-ieg-empty')}
                style={rating != null ? ratingStyle(rating) : undefined}
+               aria-label={`${episodeTitle(details)}: ${rating != null ? rating.toFixed(1) : '-'}`}
                {...linkProps(episode.jfId, episode.imdbEpId ? imdbTitleUrl(episode.imdbEpId) : imdbSeasonUrl(season.num))}
                onMouseEnter={e => {
                    if (rating != null) highlightAxis(season.num, ep);
@@ -132,8 +132,17 @@ export function HeatmapGrid({ seasons, imdbId, serverId, seriesName }: HeatmapGr
                    scheduleHidePopover(300);
                    clearAxisHighlight();
                }}
-               onFocus={() => highlightAxis(season.num, ep)}
-               onBlur={clearAxisHighlight}
+               onFocus={e => {
+                   highlightAxis(season.num, ep);
+                   // Clicking focuses the cell too, but the pointer already takes care of the popover
+                   if (!e.currentTarget.matches(':focus-visible')) return;
+                   const { right: x, bottom: y } = e.currentTarget.getBoundingClientRect();
+                   showPopover(details, { x, y, serverId });
+               }}
+               onBlur={() => {
+                   scheduleHidePopover(300);
+                   clearAxisHighlight();
+               }}
                onClick={e => {
                    if (isMobile() || !episode.jfId) showEpisode(e, true);
                    else hidePopover();

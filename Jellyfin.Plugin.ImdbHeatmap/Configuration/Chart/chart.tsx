@@ -230,8 +230,8 @@ function LegendButton({ entry, active, onToggle }: { entry: LegendEntry; active:
     useEffect(() => drawLegendIcon(iconRef.current!, entry), []);
 
     return (
-        <button type="button" class={'jf-ieg-legend-btn' + (active ? '' : ' inactive')} onClick={onToggle}>
-            <canvas ref={iconRef} width="40" height="20" class="jf-ieg-legend-icon"></canvas>
+        <button type="button" class={'jf-ieg-legend-btn' + (active ? '' : ' inactive')} aria-pressed={active} onClick={onToggle}>
+            <canvas ref={iconRef} width="40" height="20" class="jf-ieg-legend-icon" aria-hidden="true"></canvas>
             <span>{entry.label}</span>
         </button>
     );
@@ -278,7 +278,7 @@ export function RatingChart({ seasons, serverId }: { seasons: Season[]; serverId
             </div>
             <div class="jf-ieg-chart-scroll">
                 <div class="jf-ieg-chart-inner" style={{ minWidth: Math.max(700, points.length * 18) + 'px' }}>
-                    <canvas ref={canvasRef}></canvas>
+                    <canvas ref={canvasRef} role="img" aria-label={i18n.Chart}></canvas>
                 </div>
             </div>
         </div>

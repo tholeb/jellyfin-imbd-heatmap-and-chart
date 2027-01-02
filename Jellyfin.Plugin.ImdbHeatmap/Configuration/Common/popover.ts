@@ -183,13 +183,12 @@ export async function showPopover(
     // There is no hover on mobile, so the popover always needs an explicit way out
     isPinned = pinned || isMobile();
     const action = showAction ? buildAction(episode, serverId) : null;
-    const title = item.Name || episode.name || `${i18n.Episode} ${episode.epNum}`;
 
     const popover = getPopover();
     popover.textContent = '';
     popover.append(...[
         isPinned && buildCloseButton(),
-        el('div', 'jf-tooltip-title', `${i18n.SeasonShort}${episode.seasonNum}${i18n.EpisodeShort}${episode.epNum} • ${title}`),
+        el('div', 'jf-tooltip-title', episodeTitle(episode, item.Name)),
         buildMeta(describeMeta(episode, item)),
         el('div', 'jf-tooltip-overview', item.Overview || i18n.NoSynopsis),
         action
@@ -200,6 +199,10 @@ export async function showPopover(
     positionPopover(popover, x, y);
     popover.classList.add('visible');
 }
+
+/** How an episode is announced and titled, such as "S1E2 • Name". */
+export const episodeTitle = (episode: EpisodeDetails, name = episode.name) =>
+    `${i18n.SeasonShort}${episode.seasonNum}${i18n.EpisodeShort}${episode.epNum} • ${name || `${i18n.Episode} ${episode.epNum}`}`;
 
 export const episodeDetails = (episode: Episode, seasonNum: number): EpisodeDetails => ({
     seasonNum,

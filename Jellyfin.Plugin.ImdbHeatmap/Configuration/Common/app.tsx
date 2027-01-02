@@ -78,18 +78,42 @@ function HeatmapApp({ itemId, imdbId, serverId, seriesName }: Series) {
         ].filter(tab => !!tab);
         const active = tabs.find(t => t.id === activeTab) || tabs[0];
 
+        // Every tab stays reachable with Tab, as TV remotes skip elements that are not focusable
+        const moveBetweenTabs = (e: KeyboardEvent) => {
+            const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+            const next = step && tabs[tabs.findIndex(t => t === active) + step];
+            if (!next) return;
+            e.preventDefault();
+            e.stopPropagation();
+            setActiveTab(next.id);
+            document.getElementById(`jf-ieg-${next.id}-tab`)?.focus();
+        };
+
         return (
             <div>
                 {tabs.length > 1 && (
-                    <div class="jf-ieg-tabs">
+                    <div class="jf-ieg-tabs" role="tablist" aria-label={i18n.Title} onKeyDown={moveBetweenTabs}>
                         {tabs.map(tab => (
-                            <button type="button" class={'jf-ieg-tab-btn ' + (tab.id === activeTab ? 'active' : '')} onClick={() => setActiveTab(tab.id)}>
+                            <button type="button"
+                                    id={`jf-ieg-${tab.id}-tab`}
+                                    class={'jf-ieg-tab-btn ' + (tab === active ? 'active' : '')}
+                                    role="tab"
+                                    aria-selected={tab === active}
+                                    aria-controls={tab === active ? `jf-ieg-${tab.id}-view` : undefined}
+                                    onClick={() => setActiveTab(tab.id)}>
                                 {tab.label}
                             </button>
                         ))}
                     </div>
                 )}
-                {active && <div id={`jf-ieg-${active.id}-view`} key={active.id} class={active.className}>{active.content}</div>}
+                {active && (
+                    <div id={`jf-ieg-${active.id}-view`}
+                         key={active.id}
+                         class={active.className}
+                         {...tabs.length > 1 && { role: 'tabpanel', 'aria-labelledby': `jf-ieg-${active.id}-tab` }}>
+                        {active.content}
+                    </div>
+                )}
             </div>
         );
     };
@@ -321,10 +345,15 @@ function dismissPopover(e: MouseEvent) {
     if (!isInsidePopover(target) && !target.closest(ROOT_SELECTOR)) hidePopover();
 }
 
+function dismissWithEscape(e: KeyboardEvent) {
+    if (e.key === 'Escape') hidePopover();
+}
+
 ['hashchange', 'popstate'].forEach(type => window.addEventListener(type, onNavigate, true));
 ['viewshow', 'viewbeforeshow'].forEach(type => document.addEventListener(type, onNavigate, true));
 document.addEventListener('click', dismissPopover, true);
 document.addEventListener('click', followInternalLink, true);
+document.addEventListener('keydown', dismissWithEscape, true);
 if (document.body) observePage();
 setInterval(watchdog, WATCHDOG_MS);
 
