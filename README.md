@@ -56,6 +56,12 @@ npm ci --prefix tests/server
 node tests/server/smoke.js path/to/plugin.zip 10.11.0 screenshots
 ```
 
+## 🚀 Releasing
+
+1. Every push to `master` updates a pull request with the next version and its changelog, taken from the `feat:`, `fix:` and `perf:` commits since the last release. Merge pull requests without squashing them to keep these commits.
+2. Merge that pull request when you want to release. For another version number, edit `build.yaml` and `Directory.Build.props` in it just before, as the next push to `master` rewrites it. Versions have exactly four numbers.
+3. This drafts the release on GitHub. Publishing it builds the plugin and adds it to the catalog.
+
 ## 💡 Inspiration & Thanks
 
 - [Damocles-fr/jellyfin-imdb-episodes-heatmap-ratings-grid](https://github.com/Damocles-fr/jellyfin-imdb-episodes-heatmap-ratings-grid)

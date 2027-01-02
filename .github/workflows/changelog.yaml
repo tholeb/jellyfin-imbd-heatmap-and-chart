@@ -1,20 +1,57 @@
-name: '📝 Create/Update Release Draft & Release Bump PR'
+name: '📝 Prepare Release'
 
+# Keeps a pull request open with the next version and its changelog. Once it is merged, drafts the release.
 on:
   push:
     branches:
       - master
-    paths-ignore:
-      - build.yaml
   workflow_dispatch:
-  repository_dispatch:
-    types:
-      - update-prep-command
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency: prepare-release
 
 jobs:
-  call:
-    uses: jellyfin/jellyfin-meta-plugins/.github/workflows/changelog.yaml@master
-    with:
-      repository-name: jellyfin/jellyfin-plugin-template
-    secrets:
-      token: ${{ secrets.GITHUB_TOKEN }}
+  prepare:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: release/next
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+
+      - name: Set the version and changelog
+        run: |
+          RELEASED=$(gh release view --json tagName --jq .tagName)
+          VERSION=$(python3 .github/scripts/prepare_release.py "$RELEASED")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          git diff --quiet && echo "MERGED=true" >> "$GITHUB_ENV"
+          sed -n '/^changelog:/,$ { s/^  //p }' build.yaml > "$RUNNER_TEMP/notes.md"
+
+      - name: Create or update the pull request
+        if: env.VERSION && !env.MERGED
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore: bump version to $VERSION"
+          git push --force origin "HEAD:$BRANCH"
+          TITLE="chore: bump version to $VERSION"
+          if [ -n "$(gh pr list --head "$BRANCH" --json number --jq '.[].number')" ]; then
+            gh pr edit "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/notes.md"
+          else
+            gh pr create --head "$BRANCH" --base master --title "$TITLE" --body-file "$RUNNER_TEMP/notes.md"
+          fi
+
+      - name: Create or update the release draft
+        if: env.VERSION && env.MERGED
+        run: |
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            gh release edit "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create "$VERSION" --draft --target master --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
