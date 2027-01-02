@@ -33,6 +33,11 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool InvertGridDefault { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether the specials (season 0) should be displayed.
+    /// </summary>
+    public bool ShowSpecials { get; set; }
+
+    /// <summary>
     /// Gets or sets the language setting ("auto", "en", "fr").
     /// </summary>
     public string Language { get; set; } = "auto";

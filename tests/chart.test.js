@@ -28,3 +28,8 @@ test('there is no global trend for a single rated episode', () => {
     assert.equal(datasets.length, 2);
     assert.equal(legend.length, 1);
 });
+
+test('specials are named as such', () => {
+    const { legend } = loadApp().buildChartModel([season(1, 8), season(0, 6)]);
+    assert.deepEqual(plain(legend.map(l => l.label)), ['Season 1 (Avg: 8.00)', 'Specials (Avg: 6.00)', 'Global Trend']);
+});

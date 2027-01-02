@@ -17,6 +17,7 @@ interface ServerConfig {
     DatasetBaseUrl?: string;
     CacheTtlHours?: number;
     InvertGridDefault?: boolean;
+    ShowSpecials?: boolean;
     Language?: string;
 }
 
@@ -38,11 +39,16 @@ export const config = {
     datasetBaseUrl: 'https://cdn.jsdelivr.net/gh/ya0903/imdb-episode-dataset@main/data/shows',
     cacheTtlHours: 24,
     invertGridDefault: false,
+    showSpecials: false,
     language: 'auto'
 };
 
 // English defaults, used until the server translations are loaded
 export const i18n = { ...english };
+
+/** Season 0 holds the specials. */
+export const seasonName = (num: number) => num ? `${i18n.Season} ${num}` : i18n.Specials;
+export const seasonShortName = (num: number) => num ? i18n.SeasonShort + num : i18n.SpecialsShort;
 
 export const log = (...args: unknown[]) => console.log('[JF-IEG]', ...args);
 export const warn = (...args: unknown[]) => console.warn('[JF-IEG]', ...args);
@@ -142,6 +148,7 @@ function applyConfig(res: ServerConfig) {
     config.enableHeatmap = res.EnableHeatmap !== false;
     config.enableChart = res.EnableChart !== false;
     config.invertGridDefault = res.InvertGridDefault === true;
+    config.showSpecials = res.ShowSpecials === true;
     if (res.DatasetBaseUrl) config.datasetBaseUrl = res.DatasetBaseUrl.replace(/\/+$/, '');
     if (res.CacheTtlHours) config.cacheTtlHours = res.CacheTtlHours;
     if (res.Language) config.language = res.Language;

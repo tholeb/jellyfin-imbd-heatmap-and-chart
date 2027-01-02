@@ -125,3 +125,19 @@ test('loadSeasons links library seasons, and does not cache a library with missi
     seasons = { Items: [{ Id: 's0', IndexNumber: 0 }, { Id: 's1', IndexNumber: 1 }] };
     assert.equal((await app.loadSeasons('id', 'tt1'))[0].seasonJfId, 's1');
 });
+
+test('specials are only shown when enabled, after the other seasons', () => {
+    const app = loadApp();
+    const library = {
+        seasonsByNum: app.groupLibraryEpisodes([
+            { Id: 'special', ParentIndexNumber: 0, IndexNumber: 1, CommunityRating: 7 },
+            { Id: 'a', ParentIndexNumber: 1, IndexNumber: 1 },
+            { Id: 'b', ParentIndexNumber: 2, IndexNumber: 1 }
+        ]),
+        seasonIds: { 0: 's0' }
+    };
+    const shown = () => plain(app.mergeSeasons(null, library).map(s => [s.num, s.seasonJfId, s.episodes[0].jfId]));
+    assert.deepEqual(shown(), [[1, '', 'a'], [2, '', 'b']]);
+    app.config.showSpecials = true;
+    assert.deepEqual(shown(), [[1, '', 'a'], [2, '', 'b'], [0, 's0', 'special']]);
+});

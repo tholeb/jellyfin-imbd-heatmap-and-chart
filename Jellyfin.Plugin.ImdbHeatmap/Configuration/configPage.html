@@ -35,6 +35,14 @@
                         <div class="fieldDescription" data-i18n="ConfigInvertGridHelp">Swaps seasons and episodes on the heatmap grid by default.</div>
                     </div>
 
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="ShowSpecials" name="ShowSpecials" type="checkbox" is="emby-checkbox" />
+                            <span data-i18n="ConfigShowSpecials">Show Specials</span>
+                        </label>
+                        <div class="fieldDescription" data-i18n="ConfigShowSpecialsHelp">Adds the specials of your library (season 0) after the other seasons. They only have ratings if Jellyfin does.</div>
+                    </div>
+
                     <div class="selectContainer">
                         <label class="selectLabel" for="Language" data-i18n="ConfigLanguage">Display Language</label>
                         <select is="emby-select" id="Language" name="Language" class="emby-select-withcolor emby-select">
@@ -105,6 +113,7 @@
                         document.querySelector('#EnableHeatmap').checked = config.EnableHeatmap !== false;
                         document.querySelector('#EnableChart').checked = config.EnableChart !== false;
                         document.querySelector('#InvertGridDefault').checked = !!config.InvertGridDefault;
+                        document.querySelector('#ShowSpecials').checked = !!config.ShowSpecials;
                         document.querySelector('#Language').value = config.Language || 'auto';
                         document.querySelector('#CacheTtlHours').value = config.CacheTtlHours || 24;
                         document.querySelector('#DatasetBaseUrl').value = config.DatasetBaseUrl || 'https://cdn.jsdelivr.net/gh/ya0903/imdb-episode-dataset@main/data/shows';
@@ -119,6 +128,7 @@
                         config.EnableHeatmap = document.querySelector('#EnableHeatmap').checked;
                         config.EnableChart = document.querySelector('#EnableChart').checked;
                         config.InvertGridDefault = document.querySelector('#InvertGridDefault').checked;
+                        config.ShowSpecials = document.querySelector('#ShowSpecials').checked;
                         config.Language = document.querySelector('#Language').value;
                         config.CacheTtlHours = parseInt(document.querySelector('#CacheTtlHours').value, 10) || 24;
                         config.DatasetBaseUrl = document.querySelector('#DatasetBaseUrl').value.trim();

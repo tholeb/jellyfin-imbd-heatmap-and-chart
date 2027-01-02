@@ -37,12 +37,13 @@ test('ensureConfig applies the server configuration and translations', async () 
     const app = loadApp({
         getJSON: async url => url.includes('Translations')
             ? { Season: url.endsWith('lang=fr') ? 'Saison' : 'Season' }
-            : { EnableChart: false, InvertGridDefault: true, DatasetBaseUrl: 'https://example.test/shows//', Language: 'fr' }
+            : { EnableChart: false, InvertGridDefault: true, ShowSpecials: true, DatasetBaseUrl: 'https://example.test/shows//', Language: 'fr' }
     });
     await app.ensureConfig();
     assert.equal(app.config.enableChart, false);
     assert.equal(app.config.enableHeatmap, true);
     assert.equal(app.config.invertGridDefault, true);
+    assert.equal(app.config.showSpecials, true);
     assert.equal(app.config.datasetBaseUrl, 'https://example.test/shows');
     assert.equal(app.i18n.Season, 'Saison');
 });

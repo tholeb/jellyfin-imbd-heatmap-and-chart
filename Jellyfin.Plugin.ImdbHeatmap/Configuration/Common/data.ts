@@ -143,7 +143,7 @@ export function groupLibraryEpisodes(items: JellyfinItem[]): Library['seasonsByN
     items.forEach(item => {
         const num = item.ParentIndexNumber;
         const ep = item.IndexNumber;
-        if (!num || !ep || num < 1 || ep < 1) return;
+        if (num == null || !ep || num < 0 || ep < 1) return;
         (seasons[num] ??= []).push({
             ep,
             epEnd: lastEpisodeNumber(ep, item.IndexNumberEnd),
@@ -159,12 +159,12 @@ export function groupLibraryEpisodes(items: JellyfinItem[]): Library['seasonsByN
 
 function indexSeasonIds(items: JellyfinItem[]) {
     const ids: Library['seasonIds'] = {};
-    items.forEach(s => { if (s.IndexNumber && s.IndexNumber > 0) ids[s.IndexNumber] = s.Id; });
+    items.forEach(s => { if (s.IndexNumber != null) ids[s.IndexNumber] = s.Id; });
     return ids;
 }
 
 async function fetchLibrary(seriesId: string): Promise<Library> {
-    const key = 'ieg_jf_' + seriesId;
+    const key = 'ieg_jf_v2_' + seriesId;
     const cached = cacheGet<Library>(key);
     if (cached) return cached;
 
@@ -205,13 +205,16 @@ function mergeEpisodes(datasetEpisodes: DatasetEpisode[], libraryEpisodes: Libra
     return Object.values(byNumber).sort((a, b) => a.ep - b.ep);
 }
 
+/** Specials come last, so that they don't shift the position of the other episodes. */
+const seasonOrder = (num: number) => num || Infinity;
+
 /** Merges both sources into a sorted Season[]. Dataset values win; the library fills the gaps. */
 export function mergeSeasons(dataset: Dataset | null, library: Library): Season[] {
     const fromDataset = dataset || {};
     const nums = new Set(Object.keys(fromDataset).concat(Object.keys(library.seasonsByNum)).map(Number));
     return [...nums]
-        .filter(num => num <= MAX_SEASONS)
-        .sort((a, b) => a - b)
+        .filter(num => num <= MAX_SEASONS && (num > 0 || config.showSpecials))
+        .sort((a, b) => seasonOrder(a) - seasonOrder(b))
         .map(num => ({
             num,
             seasonJfId: library.seasonIds[num] || '',

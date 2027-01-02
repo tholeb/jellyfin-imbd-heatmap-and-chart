@@ -1,7 +1,7 @@
 // Season / episode rating grid.
 
 import { useRef, useState } from 'preact/hooks';
-import { detailsUrl, getInverted, i18n, imdbTitleUrl, setInverted } from '../Common/core';
+import { detailsUrl, getInverted, i18n, imdbTitleUrl, seasonName, seasonShortName, setInverted } from '../Common/core';
 import type { Episode, Season } from '../Common/data';
 import { episodeDetails, hidePopover, isMobile, scheduleHidePopover, showPopover } from '../Common/popover';
 
@@ -93,10 +93,10 @@ export function HeatmapGrid({ seasons, imdbId, serverId, seriesName }: HeatmapGr
 
     const renderSeasonHead = (season: Season, isRowHead: boolean) => (
         <a class={'jf-ieg-cell jf-ieg-season emby-button button-link' + stickyClass(isRowHead)}
-           title={`${seriesName || i18n.Title} - ${i18n.Season} ${String(season.num).padStart(2, '0')}`}
+           title={`${seriesName || i18n.Title} - ${seasonName(season.num)}`}
            data-jf-axis-season={String(season.num)}
            {...linkProps(season.seasonJfId, imdbSeasonUrl(season.num))}>
-            {i18n.SeasonShort + season.num}
+            {seasonShortName(season.num)}
         </a>
     );
 
@@ -149,7 +149,7 @@ export function HeatmapGrid({ seasons, imdbId, serverId, seriesName }: HeatmapGr
         return (
             <div class="jf-ieg-cell jf-ieg-rating jf-ieg-avg"
                  style={ratingStyle(average)}
-                 title={`${i18n.Season} ${season.num} - ${i18n.Average}: ${average.toFixed(2)}`}>
+                 title={`${seasonName(season.num)} - ${i18n.Average}: ${average.toFixed(2)}`}>
                 {average.toFixed(1)}
             </div>
         );

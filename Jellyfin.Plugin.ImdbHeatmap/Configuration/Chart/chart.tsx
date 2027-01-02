@@ -2,7 +2,7 @@
 
 import type { ActiveElement, Chart, ChartDataset, ChartDatasetCustomTypesPerDataset, ChartEvent, ChartOptions } from 'chart.js';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { i18n, once, warn } from '../Common/core';
+import { i18n, once, seasonName, warn } from '../Common/core';
 import type { Season } from '../Common/data';
 import { episodeDetails, hidePopover, scheduleHidePopover, showPopover, type EpisodeDetails } from '../Common/popover';
 
@@ -100,7 +100,7 @@ export function buildChartModel(seasons: Season[]) {
         const color = `hsl(${(i * 137.5) % 360}, 70%, 65%)`;
         const shape = POINT_SHAPES[i % POINT_SHAPES.length]!;
         const average = seasonPoints.reduce((sum, p) => sum + p.y, 0) / seasonPoints.length;
-        const label = `${i18n.Season} ${season.num} (${i18n.Average}: ${average.toFixed(2)})`;
+        const label = `${seasonName(season.num)} (${i18n.Average}: ${average.toFixed(2)})`;
 
         legend.push({ label, color, shape, datasetIndexes: [datasets.length, datasets.length + 1] });
         datasets.push(
